@@ -11,6 +11,7 @@
     "start": "node src/index.js",
     "seed": "node src/db/seed.js --force",
     "reset-db": "node src/db/reset.js",
+    "whatsapp": "node src/scripts/whatsapp.js",
     "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {

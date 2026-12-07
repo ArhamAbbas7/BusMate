@@ -4,6 +4,7 @@
 import { config } from '../config.js';
 import { query } from '../db/index.js';
 import { isMessageEnabled } from '../lib/messageSwitches.js';
+import { cleanParam } from './templates.js';
 
 const consoleChannel = {
   name: 'console',
@@ -18,20 +19,20 @@ const whatsappChannel = {
   async send(to, message) {
     const { token, phoneNumberId, apiVersion } = config.whatsapp;
     if (!token || !phoneNumberId) throw new Error('WhatsApp is not configured (WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID)');
-    const mode = (process.env.WHATSAPP_SEND_MODE || 'template').toLowerCase();
+    const { sendMode: mode, templateLang } = config.whatsapp;
     const body = { messaging_product: 'whatsapp', to: to.replace(/^\+/, '') };
     if (mode === 'text') {
       // Only allowed inside the 24h customer-service window - handy for testing with your own number.
       body.type = 'text';
       body.text = { body: message.text, preview_url: true };
     } else {
-      const components = [{ type: 'body', parameters: message.params.map((t) => ({ type: 'text', text: String(t) })) }];
+      const components = [{ type: 'body', parameters: message.params.map((t) => ({ type: 'text', text: cleanParam(t) })) }];
       if (message.otpCode) {
         // Authentication templates carry the code in a copy-code URL button too
         components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: message.otpCode }] });
       }
       body.type = 'template';
-      body.template = { name: message.template, language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'en' }, components };
+      body.template = { name: message.template, language: { code: templateLang }, components };
     }
     const res = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
       method: 'POST',
@@ -39,7 +40,10 @@ const whatsappChannel = {
       body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error?.message || `WhatsApp API error ${res.status}`);
+    if (!res.ok) {
+      const err = json?.error;
+      throw new Error(err ? `${err.message}${err.code ? ` (code ${err.code})` : ''}${err.error_data?.details ? `: ${err.error_data.details}` : ''}` : `WhatsApp API error ${res.status}`);
+    }
     return { status: 'sent', providerId: json?.messages?.[0]?.id ?? null };
   },
 };

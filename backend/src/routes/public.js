@@ -102,7 +102,7 @@ router.get('/subscriptions/:id', async (req, res) => {
     status: s.status,
     paymentStatus: s.payment_status,
     rejectionReason: s.rejection_reason,
-    expiry: s.subscription_expiry || s.cohort_end,
+    expiry: s.subscription_expiry,
     submittedAt: s.created_at,
     liveToken: maps ? s.live_token : null,
     towardsLabel: s.towards_label,

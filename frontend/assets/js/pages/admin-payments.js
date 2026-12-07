@@ -45,7 +45,7 @@ async function load() {
           <div class="proof" data-id="${p.id}" style="width:104px;flex-shrink:0">${p.has_proof ? html`<div class="skeleton" style="height:140px"></div>` : html`<div class="empty small" style="padding:26px 6px;border:1px dashed var(--border-strong);border-radius:10px">${icon('image', 18)}<div class="mt-1">No screenshot</div></div>`}</div>
           <dl class="kv small" style="flex:1">
             <dt>Route</dt><dd>${routeChip(p.route_code, true)} <span style="font-weight:400">${p.route_name}</span></dd>
-            <dt>Cohort</dt><dd>${cohortBadge(p.cohort_code)} <span class="muted" style="font-weight:400">until ${fmtDate(p.cohort_end)}</span></dd>
+            <dt>Cohort</dt><dd>${cohortBadge(p.cohort_code)} <span class="muted" style="font-weight:400">1 month from payment</span></dd>
             <dt>Method</dt><dd>${methodLabel(p.payment_method)}</dd>
             <dt>Reference</dt><dd><code>${p.payment_ref || '–'}</code></dd>
             <dt>Amount</dt><dd class="tabular">${money(p.amount)}</dd>

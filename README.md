@@ -101,10 +101,19 @@ There's one server and one port. Express serves `/api/*` and the static frontend
 
 ## Connecting the real services later
 
-**WhatsApp Cloud API**
-1. In Meta Business Manager, create the app and add a phone number. Then create message templates named after the `template` values in `backend/src/messaging/messages.js`: `subscription_invite`, `conductor_login_code` (an *authentication* template), `renewal_reminder`, `payment_rejected`, `signup_received`, `subscription_expired`, `waitlist_joined`, `signup_window_open` and `cohort_switched`. Copy the wording from each message's `text` and replace the values with `{{1}}`, `{{2}}` and so on, in the same order as `params`.
-2. In `backend/.env`: `MESSAGING_CHANNEL=whatsapp`, `WHATSAPP_TOKEN=...`, `WHATSAPP_PHONE_NUMBER_ID=...`, `EXPOSE_DEV_OTP=false`.
-3. Every send, successful or not, is still logged in the Outbox / `delivery_log`.
+**WhatsApp Cloud API** (the message wording lives in `backend/src/messaging/templates.js`)
+1. At developers.facebook.com, create an app with the "Connect with customers through WhatsApp" use case. Its **WhatsApp > API Setup** page gives you a free test number, a temporary access token (valid 24 hours), the **Phone number ID** and the **WhatsApp Business Account ID**. Add your own phone under "To": the test number can only message numbers listed there (up to 5).
+2. In `backend/.env`, fill in `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_BUSINESS_ACCOUNT_ID`.
+3. `npm run whatsapp` checks the token and number. `npm run whatsapp -- test 03001234567` sends Meta's ready-made `hello_world` message to your phone.
+4. `npm run whatsapp -- create` submits all nine templates for approval (or `npm run whatsapp -- templates` prints them to create by hand). Run `npm run whatsapp` again until they all show as approved, then try one with `npm run whatsapp -- test 03001234567 waitlist_joined`.
+5. Set `MESSAGING_CHANNEL=whatsapp` and restart. Every send, successful or not, is still logged in the Outbox / `delivery_log`.
+6. **Before real passengers:** add your own business number in WhatsApp Manager, complete Meta business verification and add a payment method. Replace the 24-hour token with a permanent one (Business settings > System users > add a system user, assign the app and the WhatsApp account, generate a token with `whatsapp_business_messaging` and `whatsapp_business_management`). Set `PUBLIC_BASE_URL` to your HTTPS domain and `EXPOSE_DEV_OTP=false`.
+
+**AWS (one EC2 server)**: scripts in `deploy/aws/`, run from Git Bash after `aws configure` (or `aws login`).
+1. `bash deploy/aws/provision.sh` creates, once, a t3.micro Amazon Linux server in your default region, a security group (web open, SSH only from your current IP) and a fixed Elastic IP. The site gets a free `https://<ip>.sslip.io` address with an automatic Let's Encrypt certificate from Caddy. Set `DOMAIN=bus.example.com` before running it to use your own domain (point its A record at the IP first).
+2. `bash deploy/aws/deploy.sh` ships the code and restarts the app. Run it again for every update. Production uses `backend/.env` with `deploy/aws/.state/overrides.env` on top (public URL, data folder, its own JWT secret).
+3. The first deploy creates the demo data and replaces the demo passwords with random ones, saved in `deploy/aws/.state/credentials.txt`. Everything in `.state/` (SSH key, secrets) stays on your computer and out of git.
+4. The database and uploads live in `/opt/busmate/data` on the server and survive deploys. Back them up with EBS snapshots (EC2 > Lifecycle Manager). SSH: `ssh -i deploy/aws/.state/busmate-key.pem ec2-user@<ip>`. Logs: `sudo journalctl -u busmate -f`.
 
 **Keeping the WhatsApp bill down.** Meta charges for each template message (about Rs 4 each in Pakistan, according to October 2026 press reports). Developer console → **Paid messages** has an on/off switch for every message type, a 30-day count with the estimated cost, and two presets: *Recommended* and *Essentials only*. A switched-off message is not sent or charged, but it still appears in the Outbox as "Switched off".
 - Off by default: *Signup received* (the status page already shows it) and the *7-day renewal reminder* (only the 3-day one is sent).

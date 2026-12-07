@@ -19,3 +19,13 @@ body.live-page { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; bac
 .status-card .ico-wrap { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--primary); color: var(--on-primary); }
 .status-card.off .ico-wrap { background: var(--subtle); color: var(--muted); }
 .status-card button { margin-left: auto; flex-shrink: 0; }
+
+/* Light motion: panels settle in once on load; the bus icon idles gently while the trip is live.
+   Everything animates transform/opacity only, so it stays on the compositor. */
+.live-bar .live-card { animation: drop-in .45s var(--ease) both; }
+.live-status .status-card { animation: rise-in .45s .08s var(--ease) both; }
+.status-card.moving .ico-wrap .ico { animation: bob 2.4s ease-in-out infinite; }
+.dir-toggle a { transition: background-color .18s, color .18s, box-shadow .18s; }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }

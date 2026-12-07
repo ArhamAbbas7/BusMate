@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { activeCohorts, nextSignupWindow, nextInstanceOf, openSignupCohort } from '../src/lib/cohort.js';
 import { normalizePhone } from '../src/lib/phone.js';
-import { addDays, daysBetween } from '../src/lib/time.js';
+import { addDays, addMonths, daysBetween } from '../src/lib/time.js';
 
 test('cohort A runs 1st to last day of month, B runs 15th to 14th', () => {
   const a = activeCohorts('2026-02-20');
@@ -57,4 +57,12 @@ test('phone normalisation', () => {
   assert.equal(normalizePhone('0092 300 1234567'), '+923001234567');
   assert.equal(normalizePhone('abc'), null);
   assert.equal(normalizePhone('123'), null);
+});
+
+test('monthly membership renews on the same date next month', () => {
+  assert.equal(addMonths('2026-12-07', 1), '2027-01-07');
+  assert.equal(addMonths('2027-01-31', 1), '2027-02-28');
+  assert.equal(addMonths('2028-01-31', 1), '2028-02-29');
+  assert.equal(addMonths('2026-03-31', 1), '2026-04-30');
+  assert.equal(addMonths('2026-12-31', 1), '2027-01-31');
 });

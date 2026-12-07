@@ -63,9 +63,9 @@ function signupView() {
   render(
     app,
     html`<div class="public-wrap">${header('Live tracking')}
-      <span class="pill mb-2"><span class="tag">Open</span>Signups close ${fmtDate(w.open.signup_end)}${w.open.forced ? ' · test mode' : ''}</span>
+      <span class="pill mb-2"><span class="tag">Open</span>${w.open.forced ? 'Signups are open' : `Signups close ${fmtDate(w.open.signup_end)}`}</span>
       <h1 style="font-size:30px;letter-spacing:-0.04em;margin-top:14px">Know exactly where your bus is</h1>
-      <p class="muted mt-1 mb-3">Live bus location in WhatsApp for <b style="color:var(--text)">${money(s.op.price)}</b> per 30 days. You'll join cohort ${w.open.code}, valid until ${fmtDate(w.open.end_date)}.</p>
+      <p class="muted mt-1 mb-3">Live bus location in WhatsApp for <b style="color:var(--text)">${money(s.op.price)}</b> per month. Your membership starts the day you pay and renews on the same date next month.</p>
       <form id="f" class="card" novalidate style="padding:24px">
         <div class="step"><div class="step-label"><span class="n">1</span>Your route</div>${routeChoices()}</div>
         <div class="step"><div class="step-label"><span class="n">2</span>Your details</div>

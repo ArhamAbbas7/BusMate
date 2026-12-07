@@ -22,6 +22,13 @@ export function addDays(iso, n) {
   return dt.toISOString().slice(0, 10);
 }
 
+/** Same day n months later, kept inside short months: 2026-01-31 + 1 month = 2026-02-28. */
+export function addMonths(iso, n) {
+  const { y, m, d } = parts(iso);
+  const lastDay = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return ymd(y, m + n, Math.min(d, lastDay));
+}
+
 export function daysBetween(fromIso, toIso) {
   return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86400000);
 }

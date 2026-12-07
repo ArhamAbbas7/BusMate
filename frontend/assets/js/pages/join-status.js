@@ -19,7 +19,7 @@ function view(d) {
   const first = d.name.split(' ')[0];
   shell(
     html`<h1 style="font-size:28px;letter-spacing:-0.035em">${confirmed ? `You're all set, ${first}` : rejected ? 'Payment not verified' : `Thanks, ${first}. We're checking your payment`}</h1>
-      <p class="muted mt-1 mb-3 row">${d.route} · ${cohortBadge(d.cohort)}${confirmed ? html` · valid until ${fmtDate(d.expiry)}` : ''}</p>
+      <p class="muted mt-1 mb-3 row">${d.route} · ${cohortBadge(d.cohort)}${confirmed && d.expiry ? html` · renews on ${fmtDate(d.expiry)}` : ''}</p>
       <div class="card" style="padding:24px">
         <ul class="timeline">
           <li class="done"><span class="tdot">${icon('check', 12)}</span><b>Signup received</b><div class="sub">${fmtDateTime(d.submittedAt)}</div></li>
