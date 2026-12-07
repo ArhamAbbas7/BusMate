@@ -11,7 +11,6 @@ export const liveMapUrl = (token, direction) => `${base()}/live/?t=${encodeURICo
 export const signupUrl = (slug) => `${base()}/join/?op=${encodeURIComponent(slug)}`;
 
 const message = (template, params, extra = {}) => ({ template, params, text: renderTemplate(template, params), ...extra });
-const windowText = (start, end) => `${formatDate(start)} - ${formatDate(end)}`;
 
 export function otpMessage(code) {
   return message('conductor_login_code', [code], { otpCode: code });
@@ -40,16 +39,14 @@ export function paymentRejectedMessage({ name, routeCode, reason, slug }) {
 }
 
 /** FR-P-12: renewal reminders at T-7 and T-3 */
-export function renewalReminderMessage({ name, routeCode, expiry, daysLeft, nextWindowStart, nextWindowEnd, slug }) {
-  return message(
-    'renewal_reminder',
-    [name, routeCode, `${daysLeft} day${daysLeft === 1 ? '' : 's'}`, formatDate(expiry), windowText(nextWindowStart, nextWindowEnd), signupUrl(slug)],
-    { switchKey: daysLeft > 3 ? 'renewal_reminder_7' : 'renewal_reminder_3' },
-  );
+export function renewalReminderMessage({ name, routeCode, expiry, daysLeft, slug }) {
+  return message('membership_renewal', [name, routeCode, formatDate(expiry), `${daysLeft} day${daysLeft === 1 ? '' : 's'}`, signupUrl(slug)], {
+    switchKey: daysLeft > 3 ? 'renewal_reminder_7' : 'renewal_reminder_3',
+  });
 }
 
-export function expiredMessage({ name, routeCode, slug, nextWindowStart, nextWindowEnd }) {
-  return message('subscription_expired', [name, routeCode, windowText(nextWindowStart, nextWindowEnd), signupUrl(slug)]);
+export function expiredMessage({ name, routeCode, endedOn, slug }) {
+  return message('membership_ended', [name, routeCode, formatDate(endedOn), signupUrl(slug)], { switchKey: 'subscription_expired' });
 }
 
 export function waitlistJoinedMessage({ name, routeCode, nextWindowStart }) {

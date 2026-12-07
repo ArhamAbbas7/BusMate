@@ -56,8 +56,8 @@ router.get('/dashboard', async (req, res) => {
         (SELECT count(*)::int FROM subscriptions s JOIN cohorts c ON c.id = s.cohort_id WHERE s.operator_id = $1 AND s.status = 'active' AND c.code = 'B') AS active_b,
         (SELECT count(*)::int FROM subscriptions WHERE operator_id = $1 AND status = 'pending') AS pending_payments,
         (SELECT count(*)::int FROM signup_waitlist WHERE operator_id = $1 AND status = 'waiting') AS waitlist,
-        (SELECT count(*)::int FROM subscriptions WHERE operator_id = $1 AND status = 'active' AND subscription_expiry < $2) AS switch_due,
-        (SELECT count(*)::int FROM subscriptions WHERE operator_id = $1 AND status = 'active' AND subscription_expiry BETWEEN $2 AND ($2::date + 7)) AS expiring_soon,
+        (SELECT count(*)::int FROM subscriptions WHERE operator_id = $1 AND status = 'active' AND subscription_expiry <= $2) AS switch_due,
+        (SELECT count(*)::int FROM subscriptions WHERE operator_id = $1 AND status = 'active' AND subscription_expiry > $2 AND subscription_expiry <= ($2::date + 7)) AS expiring_soon,
         (SELECT count(*)::int FROM trip_sessions WHERE operator_id = $1 AND (started_at AT TIME ZONE $3)::date = $2::date) AS trips_today,
         (SELECT COALESCE(sum(amount),0)::int FROM subscriptions WHERE operator_id = $1 AND payment_status = 'confirmed' AND confirmed_at > now() - interval '30 days') AS revenue_30d`,
       [op, state.today, config.timezone],
@@ -72,7 +72,7 @@ router.get('/dashboard', async (req, res) => {
   ]);
 
   const alerts = [];
-  if (counts.switch_due) alerts.push({ level: 'warn', text: `Cycle switch due: ${counts.switch_due} subscription(s) have passed their cohort end.`, link: '/admin/cohorts' });
+  if (counts.switch_due) alerts.push({ level: 'warn', text: `Cycle switch due: ${counts.switch_due} membership(s) reached their renewal date without a new payment.`, link: '/admin/cohorts' });
   if (counts.pending_payments) alerts.push({ level: 'info', text: `${counts.pending_payments} payment(s) waiting for verification.`, link: '/admin/payments' });
   for (const m of missingLinks) alerts.push({ level: 'warn', text: `Route ${m.code} has ${m.n} WhatsApp group(s) without an ID or invite link.`, link: '/admin/routes' });
   for (const t of live) {

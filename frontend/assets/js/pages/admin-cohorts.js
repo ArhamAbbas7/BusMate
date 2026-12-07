@@ -66,7 +66,7 @@ async function load() {
     <div class="card mb-2"><div class="card-head"><div><h2>Calendar</h2></div></div>${calendarView(c.calendar, st.today)}</div>
 
     <div class="card">
-      <div class="card-head"><div><h2 class="row">${icon('refresh-cw', 16)} Cycle switch</h2><div class="card-sub">Run when a cohort ends, around the 1st and the 15th.</div></div>${p.due.length ? badge('pending', `${p.due.length} due`) : badge('active', 'Up to date')}</div>
+      <div class="card-head"><div><h2 class="row">${icon('refresh-cw', 16)} Cycle switch</h2><div class="card-sub">Memberships end on their own renewal dates, so check this daily.</div></div>${p.due.length ? badge('pending', `${p.due.length} due`) : badge('active', 'Up to date')}</div>
       <p class="muted">Expires finished subscriptions, messages anyone who didn't renew, and lists who to remove from each WhatsApp group. People who renewed into the same cohort keep their groups.</p>
       ${lastRun ? html`<div class="mb-2">${callout('ok', html`Cycle switch complete: <b>${lastRun.expired}</b> expired, ${lastRun.renewed} had already renewed.`)}</div>` : ''}
       ${p.due.length
@@ -75,7 +75,7 @@ async function load() {
           <tbody>${p.due.map((s) => html`<tr><td><div class="strong">${s.subscriber_name}</div><div class="sub tabular">${phone(s.subscriber_phone)}</div></td><td>${routeChip(s.route_code, true)}</td><td>${cohortBadge(s.cohort_code)}</td><td>${fmtDate(s.subscription_expiry)}</td>
             <td>${s.renewed ? badge('active', s.stays_in_groups ? 'Yes · same groups' : 'Yes · other cohort') : badge('expired', 'No')}</td></tr>`)}</tbody></table></div></div>
           <button class="btn-primary mt-2" data-action="run">${icon('refresh-cw', 15)} Run cycle switch</button>`
-        : !lastRun ? emptyState('circle-check', 'Nothing to switch', p.expiringWithin7Days ? `${p.expiringWithin7Days} subscription(s) end within 7 days. They get an automatic renewal reminder on WhatsApp.` : 'No subscriptions have passed their cohort end.') : ''}
+        : !lastRun ? emptyState('circle-check', 'Nothing to switch', p.expiringWithin7Days ? `${p.expiringWithin7Days} subscription(s) end within 7 days. They get an automatic renewal reminder on WhatsApp.` : 'No memberships have reached their renewal date.') : ''}
       ${removals.length
         ? html`<div class="section-title">${icon('users', 15)} Remove from WhatsApp groups</div>${removalCards(removals)}
           ${p.pendingRemovalIds.length ? html`<button class="mt-2" data-action="mark">${icon('check', 15)} Done, mark ${p.pendingRemovalIds.length} as removed</button>` : ''}`

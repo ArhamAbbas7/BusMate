@@ -17,6 +17,7 @@ const { seed, DEMO_ACCOUNTS } = await import('../src/db/seed.js');
 const { createApp } = await import('../src/app.js');
 const { autoCloseStaleTrips } = await import('../src/services/trips.js');
 const { authenticator } = await import('otplib');
+const { addMonths, todayISO } = await import('../src/lib/time.js');
 
 let server;
 let base;
@@ -201,6 +202,9 @@ test('full platform flow', async (t) => {
     assert.equal((await api('POST', `/admin/payments/${subId}/confirm`, { token: admin2 })).status, 404, 'other operator cannot confirm');
     const conf = await api('POST', `/admin/payments/${subId}/confirm`, { token: admin });
     assert.equal(conf.data.subscription.status, 'active');
+    // Monthly membership: from the day they paid to the same date next month
+    assert.equal(conf.data.subscription.subscription_start, todayISO());
+    assert.equal(conf.data.subscription.subscription_expiry, addMonths(todayISO(), 1));
     assert.equal(conf.data.invite.status, 'simulated');
     const inv = await one(`SELECT body FROM delivery_log WHERE recipient = '+923331112222' AND template = 'subscription_invite'`);
     assert.match(inv.body, /chat\.whatsapp\.com/);
@@ -265,6 +269,25 @@ test('full platform flow', async (t) => {
     assert.equal(add.status, 201);
     const rm = await api('DELETE', `/admin/subscriptions/${add.data.subscription.id}`, { token: admin });
     assert.equal(rm.data.removed, true);
+  });
+
+  await t.test('early renewal starts when the current month ends and keeps the groups', async () => {
+    const current = await one(`SELECT * FROM subscriptions WHERE id = $1`, [subId]);
+    const fd = new FormData();
+    Object.entries({ routeId: ev1.id, name: 'Test Rider', phone: '03331112222', paymentMethod: 'easypaisa', paymentRef: 'TX67890' }).forEach(([k, v]) => fd.append(k, v));
+    const renew = await api('POST', '/public/operators/ev-services/signup', { form: fd });
+    assert.equal(renew.status, 201, JSON.stringify(renew.data));
+    assert.notEqual(renew.data.id, subId);
+    const pend = await one(`SELECT source, cohort_id FROM subscriptions WHERE id = $1`, [renew.data.id]);
+    assert.equal(pend.source, 'renewal');
+    assert.equal(pend.cohort_id, current.cohort_id, 'renewal keeps the same cohort (same WhatsApp groups)');
+    const conf = await api('POST', `/admin/payments/${renew.data.id}/confirm`, { token: admin });
+    assert.equal(conf.status, 200, JSON.stringify(conf.data));
+    assert.equal(conf.data.subscription.subscription_start, current.subscription_expiry);
+    assert.equal(conf.data.subscription.subscription_expiry, addMonths(current.subscription_expiry, 1));
+    const old = await one(`SELECT status, removed_from_groups FROM subscriptions WHERE id = $1`, [subId]);
+    assert.deepEqual([old.status, old.removed_from_groups], ['expired', true]);
+    subId = renew.data.id;
   });
 
   await t.test('cycle switch expires ended subscriptions (acceptance 13, 14)', async () => {

@@ -381,8 +381,9 @@ router.get('/messages', async (req, res) => {
   const costPerMessage = Number(await getConfig('cost_per_message_pkr', DEFAULT_COST_PER_MESSAGE_PKR));
   // Renewal reminders share one template; split them into T-7 / T-3 by the day count in the text
   const counts = await many(`
-    SELECT CASE WHEN template <> 'renewal_reminder' THEN template
-                WHEN substring(body from 'ends in ([0-9]+) day')::int > 3 THEN 'renewal_reminder_7'
+    SELECT CASE WHEN template = 'membership_ended' THEN 'subscription_expired'
+                WHEN template NOT IN ('renewal_reminder', 'membership_renewal') THEN template
+                WHEN substring(body from ' in ([0-9]+) day')::int > 3 THEN 'renewal_reminder_7'
                 ELSE 'renewal_reminder_3' END AS key,
            status, count(*)::int AS n
     FROM delivery_log WHERE created_at > now() - interval '30 days'

@@ -48,15 +48,16 @@ export const TEMPLATES = {
     body: 'Hi {{1}}, we could not verify your payment for {{2}}. Reason: {{3}}. Please submit again at {{4}} with a clear payment screenshot.',
     example: ['Ayesha', 'EV1', 'Amount does not match', 'https://evbus.example.com/join/?op=ev-services'],
   },
-  renewal_reminder: {
+  // Monthly membership: renews on the same date each month (replaces the cohort-window wording)
+  membership_renewal: {
     category: 'UTILITY',
-    body: 'Hi {{1}}, your {{2}} live tracking ends in {{3}} ({{4}}). Renew during the signup window, {{5}}, at {{6}} to stay in your groups.',
-    example: ['Ayesha', 'EV1', '3 days', '15 Jan 2027', '15 Jan 2027 - 19 Jan 2027', 'https://evbus.example.com/join/?op=ev-services'],
+    body: 'Hi {{1}}, your {{2}} monthly membership renews on {{3}}, in {{4}}. Pay the monthly fee and submit it at {{5}} to keep your live tracking.',
+    example: ['Ayesha', 'EV1', '7 Jan 2027', '3 days', 'https://evbus.example.com/join/?op=ev-services'],
   },
-  subscription_expired: {
+  membership_ended: {
     category: 'UTILITY',
-    body: 'Hi {{1}}, your {{2}} subscription has ended. The next signup window is {{3}}. Sign up again at {{4}} to get your links back.',
-    example: ['Ayesha', 'EV1', '1 Feb 2027 - 5 Feb 2027', 'https://evbus.example.com/join/?op=ev-services'],
+    body: 'Hi {{1}}, your {{2}} monthly membership ended on {{3}}. Pay the monthly fee and sign up again at {{4}} to get your links back.',
+    example: ['Ayesha', 'EV1', '7 Jan 2027', 'https://evbus.example.com/join/?op=ev-services'],
   },
   waitlist_joined: {
     category: 'UTILITY',
