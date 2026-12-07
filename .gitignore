@@ -3,3 +3,7 @@ backend/data/
 backend/uploads/
 .env
 *.log
+
+# Local secrets
+access token/
+deploy/aws/.state/

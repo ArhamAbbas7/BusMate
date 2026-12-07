@@ -34,7 +34,10 @@ export const config = {
   whatsapp: {
     token: env.WHATSAPP_TOKEN || '',
     phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID || '',
-    apiVersion: env.WHATSAPP_API_VERSION || 'v21.0',
+    businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID || '',
+    apiVersion: env.WHATSAPP_API_VERSION || 'v26.0',
+    sendMode: (env.WHATSAPP_SEND_MODE || 'template').toLowerCase(),
+    templateLang: env.WHATSAPP_TEMPLATE_LANG || 'en',
   },
   exposeDevOtp: bool(env.EXPOSE_DEV_OTP, true),
   uploadDir: path.resolve(BACKEND_ROOT, env.UPLOAD_DIR || 'uploads'),
