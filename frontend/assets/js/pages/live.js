@@ -2,7 +2,7 @@
 // Passenger live map (FR-P-09, FR-P-10). Opened from the link in the WhatsApp group.
 import { api } from '../api.js';
 import { icon } from '../icons.js';
-import { busIcon, createMap, endpoints, routeLine, token } from '../map.js';
+import { busMover, createMap, endpoints, reducedMotion, routeLine, token } from '../map.js';
 import { themeToggle } from '../theme.js';
 import { $, html, liveBadge, poll, qs, render, routeChip, timeAgo } from '../ui.js';
 
@@ -12,6 +12,10 @@ let dir = qs('dir') === 'backward' ? 'backward' : 'towards';
 let map;
 let bus;
 let trail;
+let tail; // last trail segment, stretched each frame to the gliding bus
+let tailFrom;
+let headKey;
+let statusKey;
 let routeLayer;
 let ends = [];
 let first = true;
@@ -19,7 +23,19 @@ let lastData;
 
 render(app, html`<div id="livemap"></div><div class="live-bar"><div class="live-card" id="head"><div class="skeleton" style="min-height:52px"></div></div></div><div class="live-status"><div class="status-card" id="status"><div class="skeleton" style="min-height:42px;flex:1"></div></div></div>`);
 
+const trailStyle = () => ({ color: token('--green'), weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' });
+
+/** Soft cross-fade when a panel's content really changes (transform/opacity only). */
+function swapIn(el) {
+  if (reducedMotion()) return;
+  el.animate([{ opacity: 0.35, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+
 function drawHead(d) {
+  // Re-render only when something visible changed, so polls do not rebuild the panel
+  const key = [d.route.code, d.route.name, d.operator, d.active, dir, d.route.towards_label, d.route.backward_label].join('|');
+  if (key === headKey) return;
+  headKey = key;
   render(
     $('#head'),
     html`<div class="top">${routeChip(d.route.code)}<div style="min-width:0;flex:1"><div class="route-name">${d.route.name}</div><div class="op">${d.operator}</div></div>
@@ -34,11 +50,26 @@ function drawHead(d) {
 
 function drawStatus(d) {
   const el = $('#status');
+  const stale = d.active && d.bus.secondsAgo > 90;
+  const key = [d.active, stale, d.started, d.otherDirectionLive, d.bus?.startedAt].join('|');
+  if (key === statusKey) {
+    // Same state: just refresh the "updated x ago" text
+    const upd = $('#upd');
+    if (upd && d.active) upd.textContent = timeAgo(d.bus.lastPingAt);
+    return;
+  }
+  const changed = statusKey !== undefined;
+  statusKey = key;
+  if (changed) swapIn(el);
   if (d.active) {
-    const stale = d.bus.secondsAgo > 90;
-    el.className = 'status-card';
-    render(el, html`<span class="ico-wrap">${icon('bus-front', 20)}</span><div><div class="big">${stale ? 'Weak signal · last known position' : 'Bus is on the move'}</div><div class="muted small">Updated ${timeAgo(d.bus.lastPingAt)} · started ${new Date(d.bus.startedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div></div><button class="btn-sm" id="center">${icon('crosshair', 14)} Find bus</button>`);
-    $('#center').addEventListener('click', () => map.setView([d.bus.lat, d.bus.lng], 16));
+    el.className = stale ? 'status-card stale' : 'status-card moving';
+    render(el, html`<span class="ico-wrap">${icon('bus-front', 20)}</span><div><div class="big">${stale ? 'Weak signal · last known position' : 'Bus is on the move'}</div><div class="muted small">Updated <span id="upd">${timeAgo(d.bus.lastPingAt)}</span> · started ${new Date(d.bus.startedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div></div><button class="btn-sm" id="center">${icon('crosshair', 14)} Find bus</button>`);
+    $('#center').addEventListener('click', () => {
+      const ll = bus?.latLng;
+      if (!ll) return;
+      if (reducedMotion()) map.setView(ll, 16);
+      else map.flyTo(ll, Math.max(map.getZoom(), 16), { duration: 0.8 });
+    });
   } else {
     el.className = 'status-card off';
     render(
@@ -58,26 +89,44 @@ function drawRoute(d) {
 }
 
 function drawMap(d) {
-  if (!map) map = createMap($('#livemap'), { center: [d.mapCenter.lat, d.mapCenter.lng], zoom: 13 });
-  if (!routeLayer) drawRoute(d);
-  trail?.remove();
-  trail = d.trail.length > 1 ? L.polyline(d.trail, { color: token('--green'), weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(map) : null;
-  if (d.active) {
-    const ll = [d.bus.lat, d.bus.lng];
-    const stale = d.bus.secondsAgo > 90;
-    if (!bus) bus = L.marker(ll, { icon: busIcon(stale), zIndexOffset: 1000 }).addTo(map);
-    else {
-      bus.setLatLng(ll);
-      bus.setIcon(busIcon(stale));
-    }
-  } else if (bus) {
-    bus.remove();
-    bus = null;
+  if (!map) {
+    map = createMap($('#livemap'), { center: [d.mapCenter.lat, d.mapCenter.lng], zoom: 13 });
+    bus = busMover(map, { onMove: (ll) => tail && tailFrom && tail.setLatLngs([tailFrom, ll]) });
   }
+  if (!routeLayer) drawRoute(d);
+  drawTrail(d);
+  if (d.active) bus.set([d.bus.lat, d.bus.lng], { stale: d.bus.secondsAgo > 90 });
+  else bus.remove();
   if (first) {
     first = false;
     if (d.active) map.setView([d.bus.lat, d.bus.lng], 15);
     else if (routeLayer) map.fitBounds(routeLayer.getBounds(), { padding: [40, 140] });
+  }
+}
+
+/**
+ * The trail is updated in place (no remove/re-add per poll). Its last segment is a separate
+ * two-point line that the bus drags along while it glides, so the line never runs ahead of it.
+ */
+function drawTrail(d) {
+  const pts = d.trail || [];
+  const following = d.active && pts.length > 1;
+  const body = following ? pts.slice(0, -1) : pts;
+  tailFrom = following ? pts[pts.length - 2] : null;
+  if (body.length > 1) {
+    if (trail) trail.setLatLngs(body).setStyle(trailStyle());
+    else trail = L.polyline(body, trailStyle()).addTo(map);
+  } else {
+    trail?.remove();
+    trail = null;
+  }
+  if (following) {
+    const end = bus.latLng || pts[pts.length - 1];
+    if (tail) tail.setLatLngs([tailFrom, end]).setStyle(trailStyle());
+    else tail = L.polyline([tailFrom, end], trailStyle()).addTo(map);
+  } else {
+    tail?.remove();
+    tail = null;
   }
 }
 
@@ -97,6 +146,8 @@ app.addEventListener('click', (e) => {
   e.preventDefault();
   if (a.dataset.dir === dir) return;
   dir = a.dataset.dir;
+  // Move the highlight straight away; the data follows
+  a.parentElement.querySelectorAll('a').forEach((x) => x.classList.toggle('active', x === a));
   history.replaceState(null, '', `?t=${encodeURIComponent(tok)}&dir=${dir}`);
   routeLayer?.remove();
   ends.forEach((x) => x.remove());
