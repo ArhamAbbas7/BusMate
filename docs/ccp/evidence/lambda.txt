@@ -1,0 +1,40 @@
+# lambda - 2026-12-07 18:43 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws lambda get-function-configuration --function-name busmate-proof-check --query {Name:FunctionName,Runtime:Runtime,Arch:Architectures,Memory:MemorySize,Timeout:Timeout,Role:Role,State:State} --output json
+{
+    "Name": "busmate-proof-check",
+    "Runtime": "nodejs22.x",
+    "Arch": [
+        "arm64"
+    ],
+    "Memory": 128,
+    "Timeout": 15,
+    "Role": "arn:aws:iam::<account-id>:role/busmate-lambda-role",
+    "State": "Active"
+}
+
+$ aws s3api get-bucket-notification-configuration --bucket busmate-proofs-<account-id> --output json
+{
+    "LambdaFunctionConfigurations": [
+        {
+            "Id": "check-new-proofs",
+            "LambdaFunctionArn": "arn:aws:lambda:ap-south-1:<account-id>:function:busmate-proof-check",
+            "Events": [
+                "s3:ObjectCreated:*"
+            ],
+            "Filter": {
+                "Key": {
+                    "FilterRules": [
+                        {
+                            "Name": "Prefix",
+                            "Value": "proofs/"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}
+
+$ aws lambda get-policy --function-name busmate-proof-check --query Policy --output text
+{"Version":"2012-10-17","Id":"default","Statement":[{"Sid":"s3-proof-upload","Effect":"Allow","Principal":{"Service":"s3.amazonaws.com"},"Action":"lambda:InvokeFunction","Resource":"arn:aws:lambda:ap-south-1:<account-id>:function:busmate-proof-check","Condition":{"StringEquals":{"AWS:SourceAccount":"<account-id>"},"ArnLike":{"AWS:SourceArn":"arn:aws:s3:::busmate-proofs-<account-id>"}}}]}
+

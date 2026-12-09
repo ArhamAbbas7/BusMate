@@ -1,0 +1,9 @@
+# migrate - 2026-12-07 18:48 UTC - caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws ec2 describe-instances --instance-ids i-0a5aed23f0188fb42 i-0d0f05b4c9fb0e7d6 --query Reservations[].Instances[].[InstanceId,Tags[?Key==`Name`]|[0].Value,State.Name,VpcId,SubnetId,PublicIpAddress,IamInstanceProfile.Arn] --output table
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|                                                                                    DescribeInstances                                                                                   |
++---------------------+--------------+----------+------------------------+---------------------------+---------------+-------------------------------------------------------------------+
+|  i-0a5aed23f0188fb42|  busmate     |  running |  vpc-014d57942aa492eb1 |  subnet-051050673f97df3a3 |  <server-ip> |  arn:aws:iam::<account-id>:instance-profile/busmate-ec2-profile   |
+|  i-0d0f05b4c9fb0e7d6|  busmate-old |  running |  vpc-01978d0c02c75060d |  subnet-018f19b34ffc782ab |  <old-server-ip>  |  None                                                             |
++---------------------+--------------+----------+------------------------+---------------------------+---------------+-------------------------------------------------------------------+
+

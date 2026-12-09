@@ -1,0 +1,30 @@
+# budget - 2026-12-07 18:45 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws budgets describe-budget --account-id <account-id> --budget-name busmate-monthly --query Budget.{Name:BudgetName,Limit:BudgetLimit,Period:TimeUnit,Spent:CalculatedSpend} --output json
+{
+    "Name": "busmate-monthly",
+    "Limit": {
+        "Amount": "15.0",
+        "Unit": "USD"
+    },
+    "Period": "MONTHLY",
+    "Spent": {
+        "ActualSpend": {
+            "Amount": "0.0",
+            "Unit": "USD"
+        }
+    }
+}
+
+$ aws budgets describe-notifications-for-budget --account-id <account-id> --budget-name busmate-monthly --output table
+------------------------------------------------------------------------------------------------
+|                                DescribeNotificationsForBudget                                |
++----------------------------------------------------------------------------------------------+
+||                                        Notifications                                       ||
+|+--------------------+---------------+--------------------+--------------------+-------------+|
+|| ComparisonOperator | InAlarmCount  | NotificationState  | NotificationType   |  Threshold  ||
+|+--------------------+---------------+--------------------+--------------------+-------------+|
+||  GREATER_THAN      |  0            |  OK                |  ACTUAL            |  50.0       ||
+||  GREATER_THAN      |  0            |  OK                |  ACTUAL            |  80.0       ||
+||  GREATER_THAN      |  0            |  OK                |  FORECASTED        |  100.0      ||
+|+--------------------+---------------+--------------------+--------------------+-------------+|
+

@@ -1,0 +1,42 @@
+# network - 2026-12-07 18:47 UTC - caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws ec2 describe-vpcs --vpc-ids vpc-014d57942aa492eb1 --query Vpcs[].[VpcId,CidrBlock,State,Tags[?Key==`Name`]|[0].Value] --output table
+-----------------------------------------------------------------------
+|                            DescribeVpcs                             |
++------------------------+---------------+------------+---------------+
+|  vpc-014d57942aa492eb1 |  10.20.0.0/16 |  available |  busmate-vpc  |
++------------------------+---------------+------------+---------------+
+
+$ aws ec2 describe-subnets --subnet-ids subnet-051050673f97df3a3 --query Subnets[].[SubnetId,CidrBlock,AvailabilityZone,AvailableIpAddressCount] --output table
+--------------------------------------------------------------------
+|                          DescribeSubnets                         |
++---------------------------+---------------+--------------+-------+
+|  subnet-051050673f97df3a3 |  10.20.1.0/24 |  ap-south-1a |  251  |
++---------------------------+---------------+--------------+-------+
+
+$ aws ec2 describe-route-tables --route-table-ids rtb-0a9e5528f7e2200b4 --query RouteTables[].Routes[].[DestinationCidrBlock,DestinationPrefixListId,GatewayId,State] --output table
+---------------------------------------------------------------------
+|                        DescribeRouteTables                        |
++--------------+--------------+--------------------------+----------+
+|  10.20.0.0/16|  None        |  local                   |  active  |
+|  0.0.0.0/0   |  None        |  igw-01f213dc14de8a511   |  active  |
+|  None        |  pl-66a7420f |  vpce-084657bac4acf9bc2  |  active  |
+|  None        |  pl-78a54011 |  vpce-0b5c6973c503ce578  |  active  |
++--------------+--------------+--------------------------+----------+
+
+$ aws ec2 describe-vpc-endpoints --filters Name=vpc-id,Values=vpc-014d57942aa492eb1 --query VpcEndpoints[].[VpcEndpointId,ServiceName,VpcEndpointType,State] --output table
+-----------------------------------------------------------------------------------------
+|                                 DescribeVpcEndpoints                                  |
++-------------------------+-------------------------------------+----------+------------+
+|  vpce-0b5c6973c503ce578 |  com.amazonaws.ap-south-1.s3        |  Gateway |  available |
+|  vpce-084657bac4acf9bc2 |  com.amazonaws.ap-south-1.dynamodb  |  Gateway |  available |
++-------------------------+-------------------------------------+----------+------------+
+
+$ aws ec2 describe-security-groups --group-ids sg-0973cbf56a653f8ce --query SecurityGroups[].IpPermissions[].[IpProtocol,FromPort,ToPort,IpRanges[0].CidrIp,IpRanges[0].Description] --output table
+------------------------------------------------------------------------------
+|                           DescribeSecurityGroups                           |
++-----+------+------+-----------------+--------------------------------------+
+|  tcp|  80  |  80  |  0.0.0.0/0      |  HTTP redirect + certificate check   |
+|  tcp|  22  |  22  |  <our-ip>/32 |  SSH from our IP                     |
+|  tcp|  443 |  443 |  0.0.0.0/0      |  HTTPS                               |
++-----+------+------+-----------------+--------------------------------------+
+

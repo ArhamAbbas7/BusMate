@@ -1,4 +1,5 @@
 // Developer (platform owner) console endpoints (SRS 4.1). Sees all operators (SR-14).
+import { gpsStoreKind, recentPingCounts } from '../lib/gpsStore.js';
 import os from 'node:os';
 import { Router } from 'express';
 import { authenticator } from 'otplib';
@@ -251,20 +252,18 @@ router.get('/health', async (req, res) => {
   const dbLatencyMs = Math.round((performance.now() - t0) * 10) / 10;
   const stats = await one(`SELECT
       (SELECT count(*)::int FROM trip_sessions WHERE status = 'active') AS live_trips,
-      (SELECT count(*)::int FROM location_pings WHERE created_at > now() - interval '1 hour') AS pings_1h,
-      (SELECT count(*)::int FROM location_pings WHERE created_at > now() - interval '1 minute') AS pings_1m,
       (SELECT count(*)::int FROM delivery_log WHERE status IN ('sent','simulated') AND created_at > now() - interval '24 hours') AS messages_24h,
       (SELECT count(*)::int FROM delivery_log WHERE status = 'failed' AND created_at > now() - interval '24 hours') AS failed_messages_24h,
       (SELECT count(*)::int FROM trip_sessions WHERE status = 'auto_closed' AND ended_at > now() - interval '24 hours') AS auto_closed_24h,
-      (SELECT count(*)::int FROM location_pings) AS total_pings,
+      (SELECT COALESCE(sum(ping_count),0)::int FROM trip_sessions) AS total_pings,
       pg_database_size(current_database())::bigint AS db_bytes`);
   const mem = process.memoryUsage();
   res.json({
     status: 'ok',
-    database: { kind: dbKind(), latencyMs: dbLatencyMs, sizeBytes: stats.db_bytes },
+    database: { kind: dbKind(), gpsStore: gpsStoreKind(), latencyMs: dbLatencyMs, sizeBytes: stats.db_bytes },
     server: { uptimeSeconds: Math.round(process.uptime()), node: process.version, rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576), load: os.loadavg(), platform: `${os.platform()} ${os.arch()}` },
     messaging: { channel: activeChannel().name, whatsappConfigured: !!(config.whatsapp.token && config.whatsapp.phoneNumberId), exposeDevOtp: config.exposeDevOtp },
-    stats,
+    stats: { ...stats, ...recentPingCounts() },
     jobs: jobStatus(),
     cohorts: await cohortState(),
     devSecretInUse: config.devSecret,
@@ -283,7 +282,7 @@ router.get('/costs', async (req, res) => {
   const byOp = await many(`
     SELECT o.id, o.name, o.package, o.status,
       (SELECT count(*)::int FROM delivery_log d WHERE d.operator_id = o.id AND d.created_at > now() - interval '30 days' AND d.status IN ('sent','simulated')) AS messages_30d,
-      (SELECT count(*)::int FROM location_pings p JOIN trip_sessions t ON t.id = p.trip_session_id WHERE t.operator_id = o.id AND p.created_at > now() - interval '30 days') AS pings_30d,
+      (SELECT COALESCE(sum(t.ping_count),0)::int FROM trip_sessions t WHERE t.operator_id = o.id AND t.started_at > now() - interval '30 days') AS pings_30d,
       (SELECT count(*)::int FROM subscriptions s WHERE s.operator_id = o.id AND s.status = 'active') AS active_subscribers,
       (SELECT COALESCE(sum(amount),0)::int FROM subscriptions s WHERE s.operator_id = o.id AND s.payment_status = 'confirmed' AND s.confirmed_at > now() - interval '30 days') AS passenger_revenue_30d
     FROM operators o ORDER BY o.name`);

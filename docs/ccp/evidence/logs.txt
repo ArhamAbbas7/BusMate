@@ -1,0 +1,16 @@
+# logs - 2026-12-07 18:44 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws logs describe-log-groups --log-group-name-prefix /busmate --query logGroups[].[logGroupName,retentionInDays] --output table
+------------------------
+|   DescribeLogGroups  |
++---------------+------+
+|  /busmate/app |  30  |
++---------------+------+
+
+$ aws logs describe-metric-filters --log-group-name /busmate/app --query metricFilters[].[filterName,filterPattern,metricTransformations[0].metricName] --output table
+---------------------------------------------------------------------------------
+|                             DescribeMetricFilters                             |
++----------------+------------------------------------------------+-------------+
+|  busmate-5xx   |  [tag="[http]", method, route, status=5*, ms]  |  Http5xx    |
+|  busmate-errors|  ?"[error]" ?"[jobs]"                          |  AppErrors  |
++----------------+------------------------------------------------+-------------+
+

@@ -3,7 +3,7 @@ import { api, requireRole } from '../api.js';
 import { icon } from '../icons.js';
 import { busIcon, createMap, endpoints, fit, routeLine } from '../map.js';
 import { backLink, mountShell, pageHead } from '../shell.js';
-import { $, badge, cohortBadge, copyText, fmtDateTime, html, liveBadge, onAction, qs, render, routeChip, toastError } from '../ui.js';
+import { $, badge, cohortBadge, copyText, fmtDateTime, html, liveBadge, modal, onAction, qs, render, routeChip, toast, toastError } from '../ui.js';
 
 const me = await requireRole('admin');
 const main = mountShell('admin', 'trips', me);
@@ -13,7 +13,7 @@ const t = d.trip;
 
 render(
   main,
-  html`${pageHead(html`${routeChip(t.route_code)} ${d.directionLabel} ${t.status === 'active' ? liveBadge() : badge(t.status)}`, html`${t.route_name} · ${t.conductor_name} · ${fmtDateTime(t.started_at)}`, '', backLink('/admin/trips', 'Trips'))}
+  html`${pageHead(html`${routeChip(t.route_code)} ${d.directionLabel} ${t.status === 'active' ? liveBadge() : badge(t.status)}`, html`${t.route_name} · ${t.conductor_name} · ${fmtDateTime(t.started_at)}`, t.status !== 'active' && d.pingCount ? html`<button class="btn-ghost" data-action="deleteGps">${icon('trash-2', 15)} Delete GPS history</button>` : '', backLink('/admin/trips', 'Trips'))}
   <div class="stats">
     <div class="stat"><div class="label">Duration</div><div class="value">${d.durationMinutes}<small>min</small></div></div>
     <div class="stat"><div class="label">Distance</div><div class="value">${d.distanceKm}<small>km</small></div></div>
@@ -40,4 +40,16 @@ endpoints(map, d.path);
 if (t.status === 'active' && t.last_lat != null) L.marker([t.last_lat, t.last_lng], { icon: busIcon() }).addTo(map);
 fit(map, [actual, planned]);
 
-onAction(main, { copy: () => copyText(d.message.text, 'Message copied. Paste it in WhatsApp.') });
+onAction(main, {
+  copy: () => copyText(d.message.text, 'Message copied. Paste it in WhatsApp.'),
+  async deleteGps(el) {
+    const ok = await modal({ title: 'Delete GPS history', description: `Removes all ${d.pingCount} GPS points of this trip. The trip itself stays in the list. This cannot be undone.`, body: '', danger: true, submitLabel: 'Delete' });
+    if (ok === null) return;
+    el.classList.add('busy');
+    try {
+      const r = await api(`/admin/trips/${id}/gps`, { method: 'DELETE' });
+      toast(`Deleted ${r.deleted} GPS points.`, 'ok');
+      setTimeout(() => location.reload(), 800);
+    } catch (e) { toastError(e); el.classList.remove('busy'); }
+  },
+});

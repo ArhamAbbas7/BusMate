@@ -158,6 +158,15 @@ test('full platform flow', async (t) => {
     const hist = (await api('GET', '/admin/trips', { token: admin })).data.trips;
     assert.ok(hist.some((x) => x.id === tripId), 'acceptance 12: admin sees trip in history');
     assert.equal((await api('GET', `/admin/trips/${tripId}`, { token: admin2 })).status, 404);
+
+    // Delete a finished trip's GPS history (DynamoDB in production)
+    assert.equal((await api('DELETE', `/admin/trips/${tripId}/gps`, { token: admin2 })).status, 404, 'other operator cannot delete');
+    const del = await api('DELETE', `/admin/trips/${tripId}/gps`, { token: admin });
+    assert.equal(del.status, 200);
+    assert.equal(del.data.deleted, 3);
+    const after = (await api('GET', `/admin/trips/${tripId}`, { token: admin })).data;
+    assert.equal(after.pingCount, 0);
+    assert.equal(after.trip.status, 'completed', 'trip record stays');
   });
 
   await t.test('auto-close after 10 min without pings (SR-03)', async () => {

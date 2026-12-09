@@ -3,6 +3,7 @@
 # systemd services the first time, and only checks them afterwards.
 set -euo pipefail
 HOST=$1
+REGION=${2:-ap-south-1}
 NODE_MAJOR=${NODE_MAJOR:-24}
 APP=/opt/busmate
 
@@ -40,8 +41,61 @@ echo "caddy $(caddy version | cut -d' ' -f1)"
 
 # --- App user and folders. Data (database + uploads) lives outside the code so deploys never touch it.
 id busmate >/dev/null 2>&1 || useradd --system --home $APP --shell /sbin/nologin busmate
-mkdir -p $APP/releases $APP/data/uploads /etc/caddy
-chown -R busmate:busmate $APP/data
+mkdir -p $APP/releases $APP/data/uploads $APP/bin /etc/caddy /var/log/busmate
+chown -R busmate:busmate $APP/data /var/log/busmate
+
+# --- Secrets come from SSM Parameter Store (/busmate/prod/*) through the server's IAM role, at every start
+cat >$APP/bin/load-secrets.sh <<'SCRIPT'
+#!/usr/bin/env bash
+set -euo pipefail
+REGION=$1
+OUT=/run/busmate/secrets.env
+aws ssm get-parameters-by-path --region "$REGION" --path /busmate/prod --with-decryption \
+  --query 'Parameters[].[Name,Value]' --output text | awk -F'\t' '{ n = $1; sub(".*/", "", n); print n "=" $2 }' >"$OUT.tmp"
+grep -q '^JWT_SECRET=' "$OUT.tmp" || { echo "JWT_SECRET missing in SSM /busmate/prod" >&2; exit 1; }
+install -m 600 -o busmate -g busmate "$OUT.tmp" "$OUT"
+rm -f "$OUT.tmp"
+SCRIPT
+chmod 750 $APP/bin/load-secrets.sh
+
+# --- App log file (shipped to CloudWatch Logs by the agent), rotated daily
+cat >/etc/logrotate.d/busmate <<'CONF'
+/var/log/busmate/*.log {
+  daily
+  rotate 7
+  compress
+  missingok
+  notifempty
+  copytruncate
+}
+CONF
+
+# --- CloudWatch agent: app log -> /busmate/app, memory + disk metrics -> CWAgent namespace
+rpm -q amazon-cloudwatch-agent >/dev/null 2>&1 || dnf install -y -q amazon-cloudwatch-agent
+mkdir -p /opt/aws/amazon-cloudwatch-agent/etc
+cat >/opt/aws/amazon-cloudwatch-agent/etc/busmate.json <<'CONF'
+{
+  "agent": { "metrics_collection_interval": 60, "run_as_user": "root" },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          { "file_path": "/var/log/busmate/app.log", "log_group_name": "/busmate/app", "log_stream_name": "{instance_id}", "retention_in_days": 30 }
+        ]
+      }
+    }
+  },
+  "metrics": {
+    "append_dimensions": { "InstanceId": "${aws:InstanceId}" },
+    "metrics_collected": {
+      "mem": { "measurement": ["mem_used_percent"] },
+      "disk": { "measurement": ["used_percent"], "resources": ["/"] }
+    }
+  }
+}
+CONF
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/busmate.json >/dev/null
 
 cat >/etc/caddy/Caddyfile <<EOF
 $HOST {
@@ -60,19 +114,26 @@ Wants=network-online.target
 User=busmate
 WorkingDirectory=/opt/busmate/current/backend
 EnvironmentFile=/opt/busmate/.env
+EnvironmentFile=/run/busmate/secrets.env
 Environment=NODE_ENV=production
+RuntimeDirectory=busmate
+ExecStartPre=+/opt/busmate/bin/load-secrets.sh REGION_PLACEHOLDER
 ExecStart=/usr/local/bin/node src/index.js
+StandardOutput=append:/var/log/busmate/app.log
+StandardError=append:/var/log/busmate/app.log
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/busmate/data
+ReadWritePaths=/opt/busmate/data /var/log/busmate
 PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
 EOF
+
+sed -i "s/REGION_PLACEHOLDER/$REGION/" /etc/systemd/system/busmate.service
 
 cat >/etc/systemd/system/caddy.service <<'EOF'
 [Unit]
