@@ -25,8 +25,8 @@ Then open **http://localhost:4000**. The first start creates the database and fi
 
 | Role | Where | Sign in |
 |---|---|---|
-| Developer (platform owner) | http://localhost:4000/dev/ | `dev@evbus.local` / `Dev@12345` |
-| Operator admin, *EV Services* | http://localhost:4000/admin/ | `admin@evservices.local` / `Admin@12345` |
+| Developer (platform owner) | http://localhost:4000/dev/ | `arham` / `arham123` (choose Developer) |
+| Operator admin, *EV Services* | http://localhost:4000/admin/ | `arham` / `arham123` (choose Admin) |
 | Operator admin, *Urban Transit* | http://localhost:4000/admin/ | `admin@urbantransit.local` / `Admin@12345` |
 | Conductor | http://localhost:4000/conductor/ | `0300 1234567` or `0300 7654321`. The code is shown on screen. |
 | Passenger signup | http://localhost:4000/join/?op=ev-services | none |

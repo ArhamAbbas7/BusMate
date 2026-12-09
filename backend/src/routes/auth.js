@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticator } from 'otplib';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { one, query } from '../db/index.js';
+import { many, one, query } from '../db/index.js';
 import { audit } from '../lib/audit.js';
 import { requireAuth, signToken, verifyPassword, verifyToken } from '../lib/auth.js';
 import { CONDUCTOR_SHORT_SESSION_DAYS, conductorStaysSignedIn } from '../lib/messageSwitches.js';
@@ -28,9 +28,22 @@ async function issueUserToken(user) {
 
 // FR-D-01 / FR-A-01
 router.post('/login', loginLimiter, async (req, res) => {
-  const { email, password } = parse(z.object({ email: z.string().email(), password: z.string().min(1) }), req.body);
-  const user = await one(`SELECT * FROM users WHERE lower(email) = lower($1)`, [email]);
-  if (!user || !(await verifyPassword(password, user.password_hash))) throw new HttpError(401, 'Wrong email or password.');
+  // "email" is the sign-in name: an email address or a username. "role" picks the account when the same
+  // name exists as both a developer and an admin (the sign-in page always sends it).
+  const { email, password, role } = parse(
+    z.object({ email: z.string().trim().min(1).max(200), password: z.string().min(1), role: z.enum(['admin', 'developer']).optional() }),
+    req.body,
+  );
+  const candidates = await many(`SELECT * FROM users WHERE lower(email) = lower($1) ORDER BY role = 'admin' DESC, created_at`, [email]);
+  let user = null;
+  for (const u of candidates) {
+    if (role && u.role !== role) continue;
+    if (await verifyPassword(password, u.password_hash)) {
+      user = u;
+      break;
+    }
+  }
+  if (!user) throw new HttpError(401, 'Wrong username or password.');
   if (user.status !== 'active') throw new HttpError(403, 'This account is disabled.');
   if (user.role === 'admin') {
     const op = await one(`SELECT status FROM operators WHERE id = $1`, [user.operator_id]);

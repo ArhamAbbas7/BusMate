@@ -33,8 +33,7 @@ fi
 # New passwords for the demo accounts the first start creates (their README passwords are public)
 if [ ! -f "$STATE/credentials.txt" ]; then
   {
-    echo "dev@evbus.local $(rand 15)"
-    echo "admin@evservices.local $(rand 15)"
+    echo "arham $(rand 15)" # the developer and the EV Services admin share this sign-in name
     echo "admin@urbantransit.local $(rand 15)"
   } >"$STATE/credentials.txt"
 fi

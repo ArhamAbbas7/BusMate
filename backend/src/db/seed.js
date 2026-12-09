@@ -12,8 +12,8 @@ import { closeDb, exec, initDb, one, query } from './index.js';
 import { migrate } from './migrate.js';
 
 export const DEMO_ACCOUNTS = {
-  developer: { email: 'dev@evbus.local', password: 'Dev@12345' },
-  admin: { email: 'admin@evservices.local', password: 'Admin@12345' },
+  developer: { email: 'arham', password: 'arham123' },
+  admin: { email: 'arham', password: 'arham123', contact: 'admin@evservices.local' },
   admin2: { email: 'admin@urbantransit.local', password: 'Admin@12345' },
   conductors: ['03001234567', '03007654321', '03111234567'],
 };
@@ -64,7 +64,7 @@ async function ensureCohortRow(inst) {
 async function createOperator({ name, slug, pkg, price, payment, admin }) {
   const op = await one(
     `INSERT INTO operators (name, slug, package, contact_email, contact_phone, passenger_price, payment_instructions) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [name, slug, pkg, admin.email, '+924200000000', price, JSON.stringify(payment)],
+    [name, slug, pkg, admin.contact || admin.email, '+924200000000', price, JSON.stringify(payment)],
   );
   await query(`INSERT INTO users (email, password_hash, name, role, operator_id) VALUES ($1,$2,$3,'admin',$4)`, [admin.email, await hashPassword(admin.password), admin.name, op.id]);
   return op;
@@ -169,7 +169,7 @@ export async function seed() {
     note: 'Send PKR 350, then enter the transaction ID shown in your app.',
   };
   const op1 = await createOperator({ name: 'EV Services', slug: 'ev-services', pkg: 'basic', price: 350, payment, admin: { ...DEMO_ACCOUNTS.admin, name: 'Ayesha Khan' } });
-  const admin1 = await one(`SELECT id FROM users WHERE email = $1`, [DEMO_ACCOUNTS.admin.email]);
+  const admin1 = await one(`SELECT id FROM users WHERE email = $1 AND role = 'admin'`, [DEMO_ACCOUNTS.admin.email]);
   const ev1 = await createRoute(op1.id, { code: 'EV1', name: 'North Terminal - University Town', towards: 'Towards University', backward: 'Towards North Terminal' });
   const ev2 = await createRoute(op1.id, { code: 'EV2', name: 'Industrial Area - City Centre', towards: 'Towards City Centre', backward: 'Towards Industrial Area' });
   const ev3 = await createRoute(op1.id, { code: 'EV3', name: 'West Gate - East Market', towards: 'Towards East Market', backward: 'Towards West Gate' });

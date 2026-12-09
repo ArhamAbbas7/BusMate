@@ -87,8 +87,8 @@ render(
       <div class="card">
         <div class="card-head"><div><h2>Local demo access</h2><div class="card-sub">Seeded accounts for this development build.</div></div>${icon('key-round', 18, 'muted')}</div>
         <dl class="kv small">
-          <dt>Developer</dt><dd><code>dev@evbus.local</code> · <code>Dev@12345</code></dd>
-          <dt>Admin</dt><dd><code>admin@evservices.local</code> · <code>Admin@12345</code></dd>
+          <dt>Developer</dt><dd><code>arham</code> · <code>arham123</code></dd>
+          <dt>Admin</dt><dd><code>arham</code> · <code>arham123</code></dd>
           <dt>Admin 2</dt><dd><code>admin@urbantransit.local</code> · <code>Admin@12345</code></dd>
           <dt>Conductor</dt><dd><code>0300 1234567</code> or <code>0300 7654321</code></dd>
         </dl>
