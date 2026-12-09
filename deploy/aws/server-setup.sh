@@ -114,7 +114,8 @@ Wants=network-online.target
 User=busmate
 WorkingDirectory=/opt/busmate/current/backend
 EnvironmentFile=/opt/busmate/.env
-EnvironmentFile=/run/busmate/secrets.env
+# secrets.env is written by ExecStartPre; "-" lets systemd start without it, then it is read before ExecStart
+EnvironmentFile=-/run/busmate/secrets.env
 Environment=NODE_ENV=production
 RuntimeDirectory=busmate
 ExecStartPre=+/opt/busmate/bin/load-secrets.sh REGION_PLACEHOLDER
