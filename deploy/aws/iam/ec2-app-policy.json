@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "GpsTable",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:BatchWriteItem", "dynamodb:DescribeTable"],
+      "Resource": "arn:aws:dynamodb:__REGION__:__ACCOUNT__:table/busmate-gps"
+    },
+    {
+      "Sid": "PaymentProofs",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:GetObjectTagging"],
+      "Resource": "arn:aws:s3:::__BUCKET__/proofs/*"
+    },
+    {
+      "Sid": "AppSecrets",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParametersByPath", "ssm:GetParameters", "ssm:GetParameter"],
+      "Resource": "arn:aws:ssm:__REGION__:__ACCOUNT__:parameter/busmate/prod*"
+    },
+    {
+      "Sid": "DecryptSecretsViaSsm",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": { "StringEquals": { "kms:ViaService": "ssm.__REGION__.amazonaws.com" } }
+    }
+  ]
+}

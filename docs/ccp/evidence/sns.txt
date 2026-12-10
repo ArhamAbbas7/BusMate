@@ -1,0 +1,17 @@
+# sns - 2026-12-07 18:43 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws sns get-topic-attributes --topic-arn arn:aws:sns:ap-south-1:<account-id>:busmate-alerts --query Attributes.{Topic:TopicArn,Subscriptions:SubscriptionsConfirmed,Pending:SubscriptionsPending} --output table
+-------------------------------------------------------------------------
+|                          GetTopicAttributes                           |
++---------------+-------------------------------------------------------+
+|  Pending      |  0                                                    |
+|  Subscriptions|  0                                                    |
+|  Topic        |  arn:aws:sns:ap-south-1:<account-id>:busmate-alerts   |
++---------------+-------------------------------------------------------+
+
+$ aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:ap-south-1:<account-id>:busmate-alerts --query Subscriptions[].[Protocol,SubscriptionArn] --output table
+----------------------------------
+|    ListSubscriptionsByTopic    |
++--------+-----------------------+
+|  email |  PendingConfirmation  |
++--------+-----------------------+
+

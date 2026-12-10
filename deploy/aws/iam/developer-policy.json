@@ -1,0 +1,36 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SeeEverything",
+      "Effect": "Allow",
+      "Action": ["ec2:Describe*", "cloudwatch:Get*", "cloudwatch:List*", "cloudwatch:Describe*", "logs:Describe*", "logs:Get*", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "lambda:Get*", "lambda:List*", "dynamodb:DescribeTable", "dynamodb:ListTables", "s3:ListAllMyBuckets"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "OperateTheServer",
+      "Effect": "Allow",
+      "Action": ["ec2:StartInstances", "ec2:StopInstances", "ec2:RebootInstances"],
+      "Resource": "arn:aws:ec2:__REGION__:__ACCOUNT__:instance/*",
+      "Condition": { "StringEquals": { "aws:ResourceTag/Project": "busmate" } }
+    },
+    {
+      "Sid": "ShipTheLambda",
+      "Effect": "Allow",
+      "Action": ["lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:InvokeFunction"],
+      "Resource": "arn:aws:lambda:__REGION__:__ACCOUNT__:function:busmate-proof-check"
+    },
+    {
+      "Sid": "AppData",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"],
+      "Resource": "arn:aws:dynamodb:__REGION__:__ACCOUNT__:table/busmate-gps"
+    },
+    {
+      "Sid": "ProofBucket",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetObject", "s3:PutObject"],
+      "Resource": ["arn:aws:s3:::__BUCKET__", "arn:aws:s3:::__BUCKET__/*"]
+    }
+  ]
+}

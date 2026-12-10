@@ -11,7 +11,8 @@ import { assertLimit, getFeatures } from '../lib/features.js';
 import { HttpError, conflict, notFound, parse } from '../lib/http.js';
 import { normalizePhone } from '../lib/phone.js';
 import { getWindows } from '../lib/platform.js';
-import { proofPath } from '../lib/storage.js';
+import { deleteTripGps } from '../lib/gpsStore.js';
+import { proofCheck, sendProof } from '../lib/storage.js';
 import { signupUrl } from '../messaging/messages.js';
 import { cohortState } from '../services/cohorts.js';
 import {
@@ -354,14 +355,14 @@ router.get('/payments', async (req, res) => {
       ORDER BY ${status === 'pending' ? 's.created_at ASC' : 'COALESCE(s.confirmed_at, s.created_at) DESC'} LIMIT 500`,
     status === 'all' ? [req.auth.operatorId] : [req.auth.operatorId, status],
   );
-  res.json(rows.map((r) => ({ ...r, has_proof: !!r.proof_path, proof_path: undefined })));
+  // proof_check = what the Lambda function found in the uploaded file (S3 only; first 100 rows)
+  const checks = await Promise.all(rows.map((r, i) => (i < 100 && r.proof_path ? proofCheck(r.proof_path) : null)));
+  res.json(rows.map((r, i) => ({ ...r, has_proof: !!r.proof_path, proof_check: checks[i], proof_path: undefined })));
 });
 
 router.get('/payments/:id/proof', async (req, res) => {
   const s = await getSubscription(idParam(req), req.auth.operatorId);
-  const p = proofPath(s.proof_path);
-  if (!p) throw notFound('Proof file');
-  res.set('Cache-Control', 'private, no-store').sendFile(p);
+  if (!(await sendProof(res, s.proof_path))) throw notFound('Proof file');
 });
 
 router.post('/payments/:id/confirm', async (req, res) => res.json(await confirmPayment(req.auth, idParam(req))));
@@ -472,6 +473,17 @@ router.post('/trips/:id/end', async (req, res) => {
   await query(`UPDATE trip_sessions SET status = 'completed', ended_at = now(), end_reason = 'admin' WHERE id = $1`, [id]);
   await audit(req.auth, 'trip.admin_end', { entityType: 'trip', entityId: id });
   res.json({ ok: true });
+});
+
+// Delete a finished trip's GPS points (DynamoDB in production). The trip row stays for the records.
+router.delete('/trips/:id/gps', async (req, res) => {
+  const id = idParam(req);
+  const t = await getTrip(id, { operatorId: req.auth.operatorId });
+  if (t.status === 'active') throw conflict('Stop the trip before deleting its GPS history.');
+  const deleted = await deleteTripGps(id);
+  await query(`UPDATE trip_sessions SET ping_count = 0, last_lat = NULL, last_lng = NULL WHERE id = $1`, [id]);
+  await audit(req.auth, 'trip.gps_deleted', { entityType: 'trip', entityId: id, details: { points: deleted } });
+  res.json({ ok: true, deleted });
 });
 
 // ---------------------------------------------------------------- waitlist (FR-A-21)

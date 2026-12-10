@@ -4,6 +4,8 @@ import { $, formValues, html, logo, qs, render } from '../ui.js';
 
 const root = $('#app');
 let challenge = null;
+// Which account to sign in to: the same username can be both an admin and a developer
+let role = qs('next')?.startsWith('/dev') || qs('as') === 'developer' ? 'developer' : 'admin';
 
 function redirect(role) {
   const next = qs('next');
@@ -30,7 +32,11 @@ function view() {
         : html`<form id="f1">
             <h1>Sign in</h1>
             <p class="muted mt-1">Operator admins and platform developers.</p>
-            <div class="field mt-2"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required></div>
+            <div class="tabs mt-2" role="tablist" aria-label="Sign in as">
+              <button type="button" role="tab" data-role="admin" aria-selected="${role === 'admin'}" class="${role === 'admin' ? 'active' : ''}">Admin</button>
+              <button type="button" role="tab" data-role="developer" aria-selected="${role === 'developer'}" class="${role === 'developer' ? 'active' : ''}">Developer</button>
+            </div>
+            <div class="field"><label for="email">Username or email</label><input id="email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
             <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
             <div class="error-text mb-1" id="err"></div>
             <button class="btn-primary btn-lg btn-block">Continue</button>
@@ -41,6 +47,16 @@ function view() {
   const f = $('form', root);
   f.querySelector('input').focus();
   $('#back')?.addEventListener('click', () => { challenge = null; view(); });
+  root.querySelectorAll('[data-role]').forEach((b) =>
+    b.addEventListener('click', () => {
+      role = b.dataset.role;
+      root.querySelectorAll('[data-role]').forEach((x) => {
+        x.classList.toggle('active', x === b);
+        x.setAttribute('aria-selected', String(x === b));
+      });
+      $('#email').focus();
+    }),
+  );
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = f.querySelector('.btn-primary');
@@ -48,7 +64,7 @@ function view() {
     $('#err').textContent = '';
     try {
       const v = formValues(f);
-      const r = challenge ? await api('/auth/login/2fa', { body: { challenge, code: v.code }, as: 'none' }) : await api('/auth/login', { body: v, as: 'none' });
+      const r = challenge ? await api('/auth/login/2fa', { body: { challenge, code: v.code }, as: 'none' }) : await api('/auth/login', { body: { ...v, role }, as: 'none' });
       if (r.requires2fa) {
         challenge = r.challenge;
         return view();

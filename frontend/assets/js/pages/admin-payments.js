@@ -49,6 +49,7 @@ async function load() {
             <dt>Method</dt><dd>${methodLabel(p.payment_method)}</dd>
             <dt>Reference</dt><dd><code>${p.payment_ref || '–'}</code></dd>
             <dt>Amount</dt><dd class="tabular">${money(p.amount)}</dd>
+            ${p.proof_check ? html`<dt>File check</dt><dd>${p.proof_check === 'ok' ? html`<span class="badge green">${icon('shield-check', 12)} Real image/PDF</span>` : p.proof_check === 'bad' ? html`<span class="badge red">${icon('triangle-alert', 12)} Not a real image</span>` : html`<span class="badge gray">Checking…</span>`}</dd>` : ''}
             <dt>Submitted</dt><dd title="${fmtDateTime(p.created_at)}">${timeAgo(p.created_at)}</dd>
             ${p.rejection_reason ? html`<dt>Reason</dt><dd style="color:var(--red-strong)">${p.rejection_reason}</dd>` : ''}
             ${p.confirmed_at ? html`<dt>${p.payment_status === 'rejected' ? 'Rejected' : 'Confirmed'}</dt><dd>${fmtDateTime(p.confirmed_at)}</dd>` : ''}

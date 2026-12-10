@@ -1,0 +1,65 @@
+# s3 - 2026-12-07 18:42 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws s3api get-bucket-location --bucket busmate-proofs-<account-id>
+{
+    "LocationConstraint": "ap-south-1"
+}
+
+$ aws s3api get-public-access-block --bucket busmate-proofs-<account-id> --output table
+-------------------------------------
+|       GetPublicAccessBlock        |
++-----------------------------------+
+|| PublicAccessBlockConfiguration  ||
+|+-------------------------+-------+|
+||  BlockPublicAcls        |  True ||
+||  BlockPublicPolicy      |  True ||
+||  IgnorePublicAcls       |  True ||
+||  RestrictPublicBuckets  |  True ||
+|+-------------------------+-------+|
+
+$ aws s3api get-bucket-encryption --bucket busmate-proofs-<account-id> --output json
+{
+    "ServerSideEncryptionConfiguration": {
+        "Rules": [
+            {
+                "ApplyServerSideEncryptionByDefault": {
+                    "SSEAlgorithm": "AES256"
+                },
+                "BucketKeyEnabled": true,
+                "BlockedEncryptionTypes": {
+                    "EncryptionType": [
+                        "SSE-C"
+                    ]
+                }
+            }
+        ]
+    }
+}
+
+$ aws s3api get-bucket-versioning --bucket busmate-proofs-<account-id>
+{
+    "Status": "Enabled"
+}
+
+$ aws s3api get-bucket-lifecycle-configuration --bucket busmate-proofs-<account-id> --output json
+{
+    "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+    "Rules": [
+        {
+            "ID": "old-versions-30-days",
+            "Filter": {
+                "Prefix": ""
+            },
+            "Status": "Enabled",
+            "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 30
+            },
+            "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+            }
+        }
+    ]
+}
+
+$ aws s3api get-bucket-policy --bucket busmate-proofs-<account-id> --query Policy --output text
+{"Version":"2012-10-17","Statement":[{"Sid":"HttpsOnly","Effect":"Deny","Principal":"*","Action":"s3:*","Resource":["arn:aws:s3:::busmate-proofs-<account-id>","arn:aws:s3:::busmate-proofs-<account-id>/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}
+

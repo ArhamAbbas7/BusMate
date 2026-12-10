@@ -1,0 +1,260 @@
+# iam - 2026-12-07 18:40 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:root
+$ aws iam list-groups --query Groups[?starts_with(GroupName,`busmate`)].[GroupName,Arn] --output table
+------------------------------------------------------------------------------
+|                                 ListGroups                                 |
++---------------------+------------------------------------------------------+
+|  busmate-admins     |  arn:aws:iam::<account-id>:group/busmate-admins      |
+|  busmate-developers |  arn:aws:iam::<account-id>:group/busmate-developers  |
+|  busmate-viewers    |  arn:aws:iam::<account-id>:group/busmate-viewers     |
++---------------------+------------------------------------------------------+
+
+$ aws iam get-group --group-name busmate-admins --query {Group:Group.GroupName,Users:Users[].UserName} --output json
+{
+    "Group": "busmate-admins",
+    "Users": [
+        "busmate-admin"
+    ]
+}
+
+$ aws iam list-attached-group-policies --group-name busmate-admins --output table
+--------------------------------------------------------------------------
+|                        ListAttachedGroupPolicies                       |
++------------------------------------------------------------------------+
+||                           AttachedPolicies                           ||
+|+----------------------------------------------+-----------------------+|
+||                   PolicyArn                  |      PolicyName       ||
+|+----------------------------------------------+-----------------------+|
+||  arn:aws:iam::aws:policy/AdministratorAccess |  AdministratorAccess  ||
+|+----------------------------------------------+-----------------------+|
+
+$ aws iam get-group --group-name busmate-developers --query {Group:Group.GroupName,Users:Users[].UserName} --output json
+{
+    "Group": "busmate-developers",
+    "Users": [
+        "busmate-developer"
+    ]
+}
+
+$ aws iam list-attached-group-policies --group-name busmate-developers --output table
+---------------------------
+|ListAttachedGroupPolicies|
++-------------------------+
+
+$ aws iam get-group --group-name busmate-viewers --query {Group:Group.GroupName,Users:Users[].UserName} --output json
+{
+    "Group": "busmate-viewers",
+    "Users": [
+        "busmate-viewer"
+    ]
+}
+
+$ aws iam list-attached-group-policies --group-name busmate-viewers --output table
+-----------------------------------------------------------------------------
+|                         ListAttachedGroupPolicies                         |
++---------------------------------------------------------------------------+
+||                            AttachedPolicies                             ||
+|+-------------------------------------------------------+-----------------+|
+||                       PolicyArn                       |   PolicyName    ||
+|+-------------------------------------------------------+-----------------+|
+||  arn:aws:iam::aws:policy/job-function/ViewOnlyAccess  |  ViewOnlyAccess ||
+|+-------------------------------------------------------+-----------------+|
+
+$ aws iam get-group-policy --group-name busmate-developers --policy-name busmate-developer --query PolicyDocument --output json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "SeeEverything",
+            "Effect": "Allow",
+            "Action": [
+                "ec2:Describe*",
+                "cloudwatch:Get*",
+                "cloudwatch:List*",
+                "cloudwatch:Describe*",
+                "logs:Describe*",
+                "logs:Get*",
+                "logs:FilterLogEvents",
+                "logs:StartQuery",
+                "logs:GetQueryResults",
+                "lambda:Get*",
+                "lambda:List*",
+                "dynamodb:DescribeTable",
+                "dynamodb:ListTables",
+                "s3:ListAllMyBuckets"
+            ],
+            "Resource": "*"
+        },
+        {
+            "Sid": "OperateTheServer",
+            "Effect": "Allow",
+            "Action": [
+                "ec2:StartInstances",
+                "ec2:StopInstances",
+                "ec2:RebootInstances"
+            ],
+            "Resource": "arn:aws:ec2:ap-south-1:<account-id>:instance/*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:ResourceTag/Project": "busmate"
+                }
+            }
+        },
+        {
+            "Sid": "ShipTheLambda",
+            "Effect": "Allow",
+            "Action": [
+                "lambda:UpdateFunctionCode",
+                "lambda:UpdateFunctionConfiguration",
+                "lambda:InvokeFunction"
+            ],
+            "Resource": "arn:aws:lambda:ap-south-1:<account-id>:function:busmate-proof-check"
+        },
+        {
+            "Sid": "AppData",
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:Query",
+                "dynamodb:Scan",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:DeleteItem"
+            ],
+            "Resource": "arn:aws:dynamodb:ap-south-1:<account-id>:table/busmate-gps"
+        },
+        {
+            "Sid": "ProofBucket",
+            "Effect": "Allow",
+            "Action": [
+                "s3:ListBucket",
+                "s3:GetObject",
+                "s3:PutObject"
+            ],
+            "Resource": [
+                "arn:aws:s3:::busmate-proofs-<account-id>",
+                "arn:aws:s3:::busmate-proofs-<account-id>/*"
+            ]
+        }
+    ]
+}
+
+$ aws iam get-role-policy --role-name busmate-ec2-role --policy-name busmate-app --query PolicyDocument --output json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "GpsTable",
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:DeleteItem",
+                "dynamodb:Query",
+                "dynamodb:BatchWriteItem",
+                "dynamodb:DescribeTable"
+            ],
+            "Resource": "arn:aws:dynamodb:ap-south-1:<account-id>:table/busmate-gps"
+        },
+        {
+            "Sid": "PaymentProofs",
+            "Effect": "Allow",
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:GetObjectTagging"
+            ],
+            "Resource": "arn:aws:s3:::busmate-proofs-<account-id>/proofs/*"
+        },
+        {
+            "Sid": "AppSecrets",
+            "Effect": "Allow",
+            "Action": [
+                "ssm:GetParametersByPath",
+                "ssm:GetParameters",
+                "ssm:GetParameter"
+            ],
+            "Resource": "arn:aws:ssm:ap-south-1:<account-id>:parameter/busmate/prod*"
+        },
+        {
+            "Sid": "DecryptSecretsViaSsm",
+            "Effect": "Allow",
+            "Action": "kms:Decrypt",
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "kms:ViaService": "ssm.ap-south-1.amazonaws.com"
+                }
+            }
+        }
+    ]
+}
+
+$ aws iam list-attached-role-policies --role-name busmate-ec2-role --output table
+-------------------------------------------------------------------------
+|                       ListAttachedRolePolicies                        |
++-----------------------------------------------------------------------+
+||                          AttachedPolicies                           ||
+|+------------+--------------------------------------------------------+|
+||  PolicyArn |  arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy   ||
+||  PolicyName|  CloudWatchAgentServerPolicy                           ||
+|+------------+--------------------------------------------------------+|
+
+$ aws iam get-role-policy --role-name busmate-lambda-role --policy-name busmate-proof-check --query PolicyDocument --output json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "CheckProofs",
+            "Effect": "Allow",
+            "Action": [
+                "s3:GetObject",
+                "s3:PutObjectTagging"
+            ],
+            "Resource": "arn:aws:s3:::busmate-proofs-<account-id>/proofs/*"
+        },
+        {
+            "Sid": "Logs",
+            "Effect": "Allow",
+            "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+            ],
+            "Resource": "arn:aws:logs:ap-south-1:<account-id>:log-group:/aws/lambda/busmate-proof-check:*"
+        }
+    ]
+}
+
+$ aws iam get-account-password-policy --output table
+------------------------------------------
+|        GetAccountPasswordPolicy        |
++----------------------------------------+
+||            PasswordPolicy            ||
+|+------------------------------+-------+|
+||  AllowUsersToChangePassword  |  True ||
+||  ExpirePasswords             |  True ||
+||  MaxPasswordAge              |  90   ||
+||  MinimumPasswordLength       |  12   ||
+||  PasswordReusePrevention     |  5    ||
+||  RequireLowercaseCharacters  |  True ||
+||  RequireNumbers              |  True ||
+||  RequireSymbols              |  True ||
+||  RequireUppercaseCharacters  |  True ||
+|+------------------------------+-------+|
+
+$ aws iam list-access-keys --user-name busmate-admin --query AccessKeyMetadata[].[UserName,Status,CreateDate] --output table
+----------------------------------------------------------
+|                     ListAccessKeys                     |
++----------------+---------+-----------------------------+
+|  busmate-admin |  Active |  2026-12-07T18:41:14+00:00  |
++----------------+---------+-----------------------------+
+
+$ aws iam get-account-summary --query SummaryMap.{RootMFA:AccountMFAEnabled,RootAccessKeys:AccountAccessKeysPresent,Users:Users,Groups:Groups,Roles:Roles} --output table
+-----------------------------------------------------------
+|                    GetAccountSummary                    |
++--------+--------+------------------+----------+---------+
+| Groups | Roles  | RootAccessKeys   | RootMFA  |  Users  |
++--------+--------+------------------+----------+---------+
+|  3     |  4     |  0               |  0       |  3      |
++--------+--------+------------------+----------+---------+
+

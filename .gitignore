@@ -7,3 +7,6 @@ backend/uploads/
 # Local secrets
 access token/
 deploy/aws/.state/
+
+# Word lock files
+~$*

@@ -1,0 +1,28 @@
+# backup - 2026-12-07 18:45 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws dlm get-lifecycle-policy --policy-id policy-0181c0b3a8a2746f9 --query Policy.{Id:PolicyId,State:State,Targets:PolicyDetails.TargetTags,Schedule:PolicyDetails.Schedules[0].{Every:CreateRule.Interval,Unit:CreateRule.IntervalUnit,At:CreateRule.Times,Keep:RetainRule.Count}} --output json
+{
+    "Id": "policy-0181c0b3a8a2746f9",
+    "State": "ENABLED",
+    "Targets": [
+        {
+            "Key": "Name",
+            "Value": "busmate-data"
+        }
+    ],
+    "Schedule": {
+        "Every": 24,
+        "Unit": "HOURS",
+        "At": [
+            "22:00"
+        ],
+        "Keep": 7
+    }
+}
+
+$ aws ec2 describe-volumes --filters Name=tag:Name,Values=busmate-data --query Volumes[].[VolumeId,Size,VolumeType,Encrypted,State] --output table
+----------------------------------------------------------
+|                     DescribeVolumes                    |
++------------------------+-----+------+-------+----------+
+|  vol-0df86924c830a4470 |  20 |  gp3 |  True |  in-use  |
++------------------------+-----+------+-------+----------+
+

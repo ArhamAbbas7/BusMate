@@ -59,15 +59,15 @@ async function api(method, url, { token, body, form } = {}) {
   return { status: res.status, data };
 }
 
-const login = async (email, password) => (await api('POST', '/auth/login', { body: { email, password } })).data.token;
+const login = async (email, password, role) => (await api('POST', '/auth/login', { body: { email, password, role } })).data.token;
 const groups = (tag) =>
   ['A', 'B'].flatMap((cohort) =>
     ['towards', 'backward'].map((direction) => ({ cohort, direction, wa_group_id: `${tag}-${cohort}-${direction}@g.us`, invite_link: `https://chat.whatsapp.com/${tag}${cohort}${direction}` })),
   );
 
 test('full platform flow', async (t) => {
-  const dev = await login(DEMO_ACCOUNTS.developer.email, DEMO_ACCOUNTS.developer.password);
-  const admin = await login(DEMO_ACCOUNTS.admin.email, DEMO_ACCOUNTS.admin.password);
+  const dev = await login(DEMO_ACCOUNTS.developer.email, DEMO_ACCOUNTS.developer.password, 'developer');
+  const admin = await login(DEMO_ACCOUNTS.admin.email, DEMO_ACCOUNTS.admin.password, 'admin');
   const admin2 = await login(DEMO_ACCOUNTS.admin2.email, DEMO_ACCOUNTS.admin2.password);
   assert.ok(dev && admin && admin2, 'all demo logins work');
 
@@ -158,6 +158,15 @@ test('full platform flow', async (t) => {
     const hist = (await api('GET', '/admin/trips', { token: admin })).data.trips;
     assert.ok(hist.some((x) => x.id === tripId), 'acceptance 12: admin sees trip in history');
     assert.equal((await api('GET', `/admin/trips/${tripId}`, { token: admin2 })).status, 404);
+
+    // Delete a finished trip's GPS history (DynamoDB in production)
+    assert.equal((await api('DELETE', `/admin/trips/${tripId}/gps`, { token: admin2 })).status, 404, 'other operator cannot delete');
+    const del = await api('DELETE', `/admin/trips/${tripId}/gps`, { token: admin });
+    assert.equal(del.status, 200);
+    assert.equal(del.data.deleted, 3);
+    const after = (await api('GET', `/admin/trips/${tripId}`, { token: admin })).data;
+    assert.equal(after.pingCount, 0);
+    assert.equal(after.trip.status, 'completed', 'trip record stays');
   });
 
   await t.test('auto-close after 10 min without pings (SR-03)', async () => {
@@ -325,7 +334,7 @@ test('full platform flow', async (t) => {
     const setup = (await api('POST', '/dev/2fa/setup', { token: dev })).data;
     assert.match(setup.qr, /^data:image\/png/);
     assert.equal((await api('POST', '/dev/2fa/enable', { token: dev, body: { code: authenticator.generate(setup.secret) } })).status, 200);
-    const step1 = (await api('POST', '/auth/login', { body: DEMO_ACCOUNTS.developer })).data;
+    const step1 = (await api('POST', '/auth/login', { body: { ...DEMO_ACCOUNTS.developer, role: 'developer' } })).data;
     assert.equal(step1.requires2fa, true);
     assert.equal(step1.token, undefined);
     const step2 = await api('POST', '/auth/login/2fa', { body: { challenge: step1.challenge, code: authenticator.generate(setup.secret) } });

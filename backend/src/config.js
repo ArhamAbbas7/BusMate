@@ -41,6 +41,13 @@ export const config = {
   },
   exposeDevOtp: bool(env.EXPOSE_DEV_OTP, true),
   uploadDir: path.resolve(BACKEND_ROOT, env.UPLOAD_DIR || 'uploads'),
+  // AWS (production). Unset = local disk + embedded database, so the app still runs with no cloud.
+  aws: {
+    region: env.AWS_REGION || 'ap-south-1',
+    s3Bucket: env.S3_BUCKET || '', // payment proofs
+    gpsTable: env.DYNAMODB_GPS_TABLE || '', // GPS pings + latest bus position
+    gpsTtlDays: Number(env.GPS_TTL_DAYS || 30),
+  },
   frontendDir: path.join(PROJECT_ROOT, 'frontend'),
   mapCenter: { lat: lat || 31.5204, lng: lng || 74.3587 },
   // Business rules (SRS 4.5)

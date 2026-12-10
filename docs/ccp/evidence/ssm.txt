@@ -1,0 +1,17 @@
+# ssm - 2026-12-07 18:44 UTC - account <account-id>, region ap-south-1, caller arn:aws:iam::<account-id>:user/busmate-admin
+$ aws ssm get-parameters-by-path --path /busmate/prod --query Parameters[].[Name,Type,Version,LastModifiedDate] --output table
+-------------------------------------------------------------------------------------------
+|                                   GetParametersByPath                                   |
++-------------------------------+---------------+----+------------------------------------+
+|  /busmate/prod/JWT_SECRET     |  SecureString |  1 |  2026-12-07T23:44:11.589000+05:00  |
+|  /busmate/prod/WHATSAPP_TOKEN |  SecureString |  1 |  2026-12-07T23:44:16.066000+05:00  |
++-------------------------------+---------------+----+------------------------------------+
+
+$ aws ssm describe-parameters --parameter-filters Key=Name,Option=BeginsWith,Values=/busmate/ --query Parameters[].[Name,Type,KeyId,Tier] --output table
+-------------------------------------------------------------------------------
+|                             DescribeParameters                              |
++-------------------------------+---------------+----------------+------------+
+|  /busmate/prod/JWT_SECRET     |  SecureString |  alias/aws/ssm |  Standard  |
+|  /busmate/prod/WHATSAPP_TOKEN |  SecureString |  alias/aws/ssm |  Standard  |
++-------------------------------+---------------+----------------+------------+
+

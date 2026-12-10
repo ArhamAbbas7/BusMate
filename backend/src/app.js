@@ -40,6 +40,20 @@ export function createApp() {
   if (process.env.CORS_ORIGIN) app.use(cors({ origin: process.env.CORS_ORIGIN.split(',') }));
   app.use(express.json({ limit: '1mb' }));
 
+  // One line per API call in production (shipped to CloudWatch Logs). No query strings: they can hold tokens.
+  if (process.env.NODE_ENV === 'production') {
+    app.use('/api', (req, res, next) => {
+      const t0 = performance.now();
+      res.on('finish', () => {
+        if (req.path === '/health') return;
+        const ms = Math.round(performance.now() - t0);
+        const route = `${req.baseUrl}${req.path}`.replace(/\/[A-Za-z0-9_-]{16,}/g, '/:id'); // hide ids and live-map tokens
+        console.log(`[http] ${req.method} ${route} ${res.statusCode} ${ms}ms`);
+      });
+      next();
+    });
+  }
+
   // ---- API
   app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.use('/api/auth', authRoutes);

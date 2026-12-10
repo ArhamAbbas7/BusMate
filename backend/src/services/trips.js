@@ -1,6 +1,7 @@
 // Trip lifecycle + GPS pings (SRS 6.3, SR-01..04)
 import { config } from '../config.js';
-import { many, one, query, tx } from '../db/index.js';
+import { many, one, query } from '../db/index.js';
+import { getLatest, getPath, getTrail, putPings } from '../lib/gpsStore.js';
 import { audit } from '../lib/audit.js';
 import { HttpError, conflict, notFound } from '../lib/http.js';
 import { getConfig } from '../lib/platform.js';
@@ -109,17 +110,11 @@ export async function addPings(auth, tripId, pings) {
     }
   }
 
-  await tx(async (q) => {
-    const values = [];
-    const params = [];
-    for (const p of clean) {
-      const b = params.length;
-      params.push(tripId, p.lat, p.lng, p.accuracy ?? null, p.speed ?? null, p.heading ?? null, new Date(p.t).toISOString());
-      values.push(`($${b + 1},$${b + 2},$${b + 3},$${b + 4},$${b + 5},$${b + 6},$${b + 7})`);
-    }
-    await q.query(`INSERT INTO location_pings (trip_session_id, lat, lng, accuracy, speed, heading, recorded_at) VALUES ${values.join(',')}`, params);
+  // The pings themselves go to the GPS store (DynamoDB in production); the trip row keeps counters for the admin pages.
+  await putPings(trip, clean);
+  {
     const last = clean[clean.length - 1];
-    await q.query(
+    await query(
       `UPDATE trip_sessions SET ping_count = ping_count + $2,
               last_lat = CASE WHEN last_ping_at IS NULL OR last_ping_at <= $3 THEN $4 ELSE last_lat END,
               last_lng = CASE WHEN last_ping_at IS NULL OR last_ping_at <= $3 THEN $5 ELSE last_lng END,
@@ -127,7 +122,7 @@ export async function addPings(auth, tripId, pings) {
         WHERE id = $1`,
       [tripId, clean.length, new Date(last.t).toISOString(), last.lat, last.lng],
     );
-  });
+  }
   return { accepted: clean.length, status };
 }
 
@@ -153,7 +148,7 @@ function haversineKm(a, b) {
 /** FR-C-09 */
 export async function tripSummary(tripId) {
   const trip = await getTrip(tripId);
-  const pings = await many(`SELECT lat, lng, recorded_at FROM location_pings WHERE trip_session_id = $1 ORDER BY recorded_at`, [tripId]);
+  const pings = await getPath(tripId);
   let km = 0;
   for (let i = 1; i < pings.length; i++) km += haversineKm(pings[i - 1], pings[i]);
   const end = trip.ended_at ? new Date(trip.ended_at) : new Date();
@@ -192,27 +187,22 @@ export async function liveView(token, direction) {
   const dir = direction === 'backward' ? 'backward' : 'towards';
   const trips = await many(`${TRIP_SELECT} WHERE t.route_id = $1 AND t.status = 'active'`, [route.id]);
   const trip = trips.find((t) => t.direction === dir) || null;
-  let trail = [];
-  if (trip) {
-    trail = (
-      await many(`SELECT lat, lng FROM location_pings WHERE trip_session_id = $1 ORDER BY recorded_at DESC LIMIT 40`, [trip.id])
-    ).reverse().map((p) => [p.lat, p.lng]);
-  }
+  const [trail, latest] = trip ? await Promise.all([getTrail(trip.id, 40), getLatest(trip)]) : [[], null];
   const state = await cohortState();
   return {
     operator: route.operator_name,
     route: { code: route.code, name: route.name, towards_label: route.towards_label, backward_label: route.backward_label, path: route.path },
     direction: dir,
     directionLabel: dir === 'towards' ? route.towards_label : route.backward_label,
-    active: !!trip && trip.last_lat != null,
+    active: !!latest,
     started: !!trip,
     bus: trip
       ? {
-          lat: trip.last_lat,
-          lng: trip.last_lng,
-          lastPingAt: trip.last_ping_at,
+          lat: latest?.lat ?? null,
+          lng: latest?.lng ?? null,
+          lastPingAt: latest ? new Date(latest.t).toISOString() : null,
           startedAt: trip.started_at,
-          secondsAgo: trip.last_ping_at ? Math.round((Date.now() - new Date(trip.last_ping_at)) / 1000) : null,
+          secondsAgo: latest ? Math.round((Date.now() - latest.t) / 1000) : null,
         }
       : null,
     trail,

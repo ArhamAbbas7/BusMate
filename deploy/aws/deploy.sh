@@ -33,8 +33,7 @@ fi
 # New passwords for the demo accounts the first start creates (their README passwords are public)
 if [ ! -f "$STATE/credentials.txt" ]; then
   {
-    echo "dev@evbus.local $(rand 15)"
-    echo "admin@evservices.local $(rand 15)"
+    echo "arham $(rand 15)" # the developer and the EV Services admin share this sign-in name
     echo "admin@urbantransit.local $(rand 15)"
   } >"$STATE/credentials.txt"
 fi
@@ -44,18 +43,25 @@ KEYS=$(grep -oE '^[A-Z_]+=' "$STATE/overrides.env" | tr -d = | paste -sd'|')
 {
   grep -E '^[A-Z_]+=' "$ROOT/backend/.env" | tr -d '\r' | grep -vE "^($KEYS)="
   tr -d '\r' <"$STATE/overrides.env"
-} >"$STATE/production.env"
+  # Managed AWS services made by cloud-services.sh (the server reaches them through its IAM role, no keys)
+  if [ -f "$STATE/cloud.env" ]; then
+    source "$STATE/cloud.env"
+    echo "AWS_REGION=$REGION"
+    echo "S3_BUCKET=$BUCKET"
+    echo "DYNAMODB_GPS_TABLE=$TABLE"
+  fi
+} | grep -vE '^(JWT_SECRET|WHATSAPP_TOKEN)=' >"$STATE/production.env" # secrets live in SSM Parameter Store
 
 # --- Package the code: every file git knows about or would track, minus local-only folders
 echo "Packaging..."
-(cd "$ROOT" && git ls-files -co --exclude-standard | grep -vE '^(\.vscode/|deploy/|access token/|backend/test/)' | tar -czf "deploy/aws/$STATE/release.tgz" -T -)
+(cd "$ROOT" && git ls-files -co --exclude-standard | grep -vE '^(\.vscode/|deploy/|docs/|access token/|backend/test/)|\.docx$' | tar -czf "deploy/aws/$STATE/release.tgz" -T -)
 
 echo "Uploading to $IP..."
 scp -q "${SSH_OPTS[@]}" "$STATE/release.tgz" server-setup.sh "$STATE/production.env" "$STATE/credentials.txt" "ec2-user@$IP:/tmp/"
 
 on_server "sudo bash -s" <<EOF
 set -euo pipefail
-bash /tmp/server-setup.sh '$HOST'
+bash /tmp/server-setup.sh '$HOST' '$REGION'
 APP=/opt/busmate
 REL=\$APP/releases/\$(date +%Y%m%d-%H%M%S)
 mkdir -p "\$REL"

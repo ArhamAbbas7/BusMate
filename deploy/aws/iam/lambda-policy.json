@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CheckProofs",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObjectTagging"],
+      "Resource": "arn:aws:s3:::__BUCKET__/proofs/*"
+    },
+    {
+      "Sid": "Logs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:__REGION__:__ACCOUNT__:log-group:/aws/lambda/busmate-proof-check:*"
+    }
+  ]
+}
