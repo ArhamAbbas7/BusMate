@@ -19,8 +19,10 @@ export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-ap-south-1} AWS_PAGER=""
 REGION=$AWS_DEFAULT_REGION
 NAME=busmate
 source "$STATE/server.env"
-ev() { local f=$1; shift; { echo "\$ aws $*"; aws_ "$@" 2>&1; echo; } | tee -a "$EVID/$f.txt"; }
-fresh() { echo "# $1 - $(date -u +'%Y-%m-%d %H:%M UTC') - caller $(aws_ sts get-caller-identity --query Arn --output text)" >"$EVID/$1.txt"; }
+# Evidence goes into git: hide the account ID and public IPs (ours and the server's) before writing it
+redact() { sed -E -e 's/\b[0-9]{12}\b/<account-id>/g' -e 's/\b(1[1-9]?|[2-9][0-9]?|1[0-9]{2}|2[0-9]{2})(\.[0-9]{1,3}){3}\b/<public-ip>/g'; }
+ev() { local f=$1; shift; { echo "\$ aws $*"; aws_ "$@" 2>&1; echo; } | redact | tee -a "$EVID/$f.txt"; }
+fresh() { echo "# $1 - $(date -u +'%Y-%m-%d %H:%M UTC') - caller $(aws_ sts get-caller-identity --query Arn --output text)" | redact >"$EVID/$1.txt"; }
 tag() { echo "ResourceType=$1,Tags=[{Key=Name,Value=$2},{Key=Project,Value=$NAME}]"; }
 find_id() { aws_ ec2 "$1" --filters "Name=tag:Name,Values=$2" --query "$3" --output text; }
 

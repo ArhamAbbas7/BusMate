@@ -34,8 +34,10 @@ TAGS="Key=Project,Value=$NAME"
 winpath() { cygpath -w "$1" 2>/dev/null || echo "$1"; }
 policy() { sed -e "s/__REGION__/$REGION/g" -e "s/__ACCOUNT__/$ACCOUNT/g" -e "s/__BUCKET__/$BUCKET/g" "$HERE/iam/$1"; }
 # Run a command, print it and its output to the screen and to the evidence file
-ev() { local f=$1; shift; { echo "\$ aws $*"; aws_ "$@" 2>&1; echo; } | tee -a "$EVID/$f.txt"; }
-fresh() { : >"$EVID/$1.txt"; echo "# $1 - $(date -u +'%Y-%m-%d %H:%M UTC') - account $ACCOUNT, region $REGION, caller $(aws_ sts get-caller-identity --query Arn --output text)" >>"$EVID/$1.txt"; }
+# Evidence goes into git: hide the account ID and public IPs (ours and the server's) before writing it
+redact() { sed -E -e 's/\b[0-9]{12}\b/<account-id>/g' -e 's/\b(1[1-9]?|[2-9][0-9]?|1[0-9]{2}|2[0-9]{2})(\.[0-9]{1,3}){3}\b/<public-ip>/g'; }
+ev() { local f=$1; shift; { echo "\$ aws $*"; aws_ "$@" 2>&1; echo; } | redact | tee -a "$EVID/$f.txt"; }
+fresh() { : >"$EVID/$1.txt"; echo "# $1 - $(date -u +'%Y-%m-%d %H:%M UTC') - account $ACCOUNT, region $REGION, caller $(aws_ sts get-caller-identity --query Arn --output text)" | redact >>"$EVID/$1.txt"; }
 save_cloud_env() {
   cat >"$STATE/cloud.env" <<EOF
 ACCOUNT=$ACCOUNT
